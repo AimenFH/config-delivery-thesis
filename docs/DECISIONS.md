@@ -1608,6 +1608,107 @@ with this one by hand. 29 tests, 0 failures, no warnings.
 
 ---
 
+## 2026-11-28: Protocol version 2 is frozen for the full campaigns
+
+**Problem.** Version 1 was frozen on 2026-11-15 with three approaches, three
+scenarios and `probe-service:0.2.0`. Since then Way D, S4, S5, the database, image
+0.3.0 and the step that empties `probe_request` came in, and `protocolVersion`
+stayed 1 each time (entries of 2026-11-21 and 2026-11-28). The number 1 now stands
+for two different setups, and the full campaigns S1 to S5 would have carried it
+too. The entry on image 0.3.0 planned the freeze for December, after the two open
+gate questions.
+
+**Rejected.** Raising the number inside `protocol/protocol-v1.json`: the S2 to S5
+smoke campaigns of today read that file while I write this, and their results name
+it. Waiting for December: the two gate questions are decided today (next two
+entries), and neither needs a new image, so nothing is left that would force a
+version 3 before the campaigns. Moving the smoke campaigns to version 2 as well:
+they are in use and belong to the history of version 1. A runner rule that a full
+campaign needs version 2 or later: the runner can tell a full campaign from a smoke
+campaign only by its name, so I pin the file references in tests instead.
+
+**Chosen.** A new file `protocol/protocol-v2.json` with the content of version 1
+and `protocolVersion` 2: four approaches, image `probe-service:0.3.0`, and the
+`database` object (namespace `data`, pod `postgres-0`, container `postgres`, user
+`thesis`, database `probe`, table `probe_request`). `campaigns/s1.json` to
+`campaigns/s5.json` point to it. The smoke campaigns stay on version 1.
+`Protocol.read` now refuses a file named `protocol-v<N>.json` whose
+`protocolVersion` is not N, so a copied file cannot keep the old number.
+`ProtocolTest` pins that version 2 equals version 1 apart from the number, and
+`CampaignConfigTest` pins version 2 for the full campaigns and version 1 for the
+smoke campaigns. The gate modes and the readiness group are not fields of the
+protocol file. They are part of the image 0.3.0 (`ConfigRules`, `application.yml`),
+and the image tag is a field that `InvariantCheck` compares with every Deployment.
+Each scenario file sets the gate on or off.
+
+**Cost.** The constants of version 2 are the ones measured on this MacBook. Open
+point 4 of [journal entry 11](../document/journal/11-scenarios-from-incident-reports.md#open-points)
+says the kubelet delay, the settle time, the `preStop` delay of Way A and the pilot
+blocks have to be measured again on the work laptop. If one of them changes, that
+is version 3 with its own entry. Smoke results (version 1) and full results
+(version 2) carry different numbers although the files differ only in that number.
+A jar built before today reads `protocol-v2.json` without error, because the file
+has no new field, but it does not run the file name check; the jar has to be built
+again.
+
+---
+
+## 2026-11-28: Protocol version 2 keeps the readiness gate that makes a pod unready
+
+**Problem.** Open point 2 of
+[journal entry 11](../document/journal/11-scenarios-from-incident-reports.md#open-points)
+asked for a second gate mode in probe-service: when a new configuration is
+invalid, the pod keeps its last good values and stays ready. Cloudflare, Azure and
+Google moved to this after their outages. It would also end the Way B deadlock of
+[journal entry 07](../document/journal/07-way-b-gate-deadlock.md), because the pods
+would stay ready and receive the refresh with the fix. The mode needs new code and
+a new image, so it had to be decided before the freeze.
+
+**Rejected.** Keeping the last good values in place of today's gate in S2 and S5:
+it needs image 0.4.0 and new S2 and S5 smoke runs, and it is behaviour I would
+build into the service. By the rule of 2026-11-21 each approach is measured as
+teams run it, and no Way brings this mode with it. Measuring both modes: S2 and S5 would run twice, about 11.6 hours
+more, for a mode that none of the four Ways ships with.
+
+**Chosen.** The two modes of probe-service 0.3.0. With `CONFIG_GATE_ENABLED`
+`false` (S1, S3, S4) an invalid value is taken over and the pod stays ready. With
+`true` (S2, S5) the pod reports not ready while `ConfigRules` finds a violation, so
+the Service stops routing to it and a rolling update stops at that pod. The image
+stays 0.3.0. Keeping the last good values goes into the thesis text, as part of
+what each Way would need for an automatic rollback.
+
+**Cost.** The thesis has no measurement of a service that keeps its last good
+configuration, which is what the operators in the incident reports built. The Way B
+deadlock stays in S2 and S5 and is reported as a finding.
+
+---
+
+## 2026-11-28: The database stays out of the readiness group
+
+**Problem.** Since 0.3.0 every `GET /probe` writes to PostgreSQL. The readiness
+group is `readinessState,configGate`, so a pod whose database is down stays ready
+and answers 503 (open point 3 of
+[journal entry 12](../document/journal/12-database-behind-the-probe-service.md#open-points)).
+I had to decide before the freeze whether that is right for the experiment.
+
+**Rejected.** Adding the database health indicator of Spring Boot to the readiness
+group. During a database outage all three pods of every Way would become not ready
+at once and the Service would have no endpoints. In Way B the Watcher would then
+send no refresh to any pod, the deadlock of journal entry 07 for a cause that has
+nothing to do with configuration delivery. The readiness of a pod would no longer
+tell a configuration fault from a database fault. It would also need a new image.
+
+**Chosen.** The readiness group stays as it is in 0.3.0. A database fault shows as
+503 answers from ready pods, in the same way for all four Ways.
+
+**Cost.** During a database fault a pod is ready and still fails every request, so
+readiness and answers disagree. No scenario takes the database down, so this
+matters only for an accidental fault, which the evaluation would see as failed
+requests in every Way at the same time. The runner still does not check the
+database before a run (open point 2 of journal entry 12).
+
+---
+
 <!-- Template for new entries:
 
 ## YYYY-MM-DD — <decision in one line>

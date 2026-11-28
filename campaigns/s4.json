@@ -1,6 +1,6 @@
 {
   "name": "s4",
-  "protocol": "protocol/protocol-v1.json",
+  "protocol": "protocol/protocol-v2.json",
   "scenario": "scenarios/s4-rapid-changes.json",
   "validRuns": 10,
   "maxBlocks": 25,

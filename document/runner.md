@@ -5,7 +5,8 @@ to the probe service at a constant rate, timestamps every answer on one clock,
 applies configuration changes itself, and saves everything it saw. The probe
 service is the object under study; the runner only observes it.
 
-Status: the runner runs whole campaigns of protocol version 1. A campaign takes one
+Status: the runner runs whole campaigns. The smoke campaigns use protocol version 1,
+the full campaigns version 2, frozen on 2026-11-28. A campaign takes one
 scenario, runs every approach in randomized blocks from a fresh deployment, writes
 the raw data of every run and computes the metrics from the raw data. The three
 smoke campaigns ran on 2026-11-15. The full campaigns have not been run. The
@@ -89,7 +90,7 @@ an unknown or missing field stops the runner with the reason.
 
 ```
 campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
-  └─ protocol/protocol-v1.json   every constant, fixed for all approaches
+  └─ protocol/protocol-v1.json   every constant, fixed for all approaches (protocol-v2.json for a full campaign)
        └─ approaches/<name>/approach.json    one per approach: how to deploy, reset, commit, trigger
   └─ scenarios/s1-valid-change.json          timed steps, the same for every approach
 ```
@@ -120,18 +121,18 @@ campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
 
 The ten campaign files:
 
-| File | Scenario | Valid runs | Blocks at most |
-|---|---|---|---|
-| `campaigns/s1-smoke.json` | S1 | 2 | 2 |
-| `campaigns/s2-smoke.json` | S2 | 1 | 1 |
-| `campaigns/s3-smoke.json` | S3 | 1 | 1 |
-| `campaigns/s4-smoke.json` | S4 | 1 | 1 |
-| `campaigns/s5-smoke.json` | S5 | 1 | 1 |
-| `campaigns/s1.json` | S1 | 20 | 25 |
-| `campaigns/s2.json` | S2 | 10 | 25 |
-| `campaigns/s3.json` | S3 | 10 | 25 |
-| `campaigns/s4.json` | S4 | 10 | 25 |
-| `campaigns/s5.json` | S5 | 10 | 25 |
+| File | Scenario | Protocol | Valid runs | Blocks at most |
+|---|---|---|---|---|
+| `campaigns/s1-smoke.json` | S1 | 1 | 2 | 2 |
+| `campaigns/s2-smoke.json` | S2 | 1 | 1 | 1 |
+| `campaigns/s3-smoke.json` | S3 | 1 | 1 | 1 |
+| `campaigns/s4-smoke.json` | S4 | 1 | 1 | 1 |
+| `campaigns/s5-smoke.json` | S5 | 1 | 1 | 1 |
+| `campaigns/s1.json` | S1 | 2 | 20 | 25 |
+| `campaigns/s2.json` | S2 | 2 | 10 | 25 |
+| `campaigns/s3.json` | S3 | 2 | 10 | 25 |
+| `campaigns/s4.json` | S4 | 2 | 10 | 25 |
+| `campaigns/s5.json` | S5 | 2 | 10 | 25 |
 
 The files in `campaigns/legacy/` have the format of before 2026-11-15
 (`repetitions`, `ways`, `versionKey` and per-Way durations). The runner no longer
@@ -140,11 +141,15 @@ accepts them. They are kept to read the old results.
 ### Protocol file
 
 `protocol/protocol-v1.json` holds every constant of the experiment. No approach
-and no campaign can override it.
+and no campaign can override it. `protocol/protocol-v2.json` has the same content
+with `protocolVersion` 2; the full campaigns use it, the smoke campaigns stay on
+version 1. The runner refuses a file named `protocol-v<N>.json` whose
+`protocolVersion` is not N. The reasons are in the
+[decision entry](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
 
 | Field | Value | Meaning |
 |---|---|---|
-| `protocolVersion` | 1 | Written into every result file |
+| `protocolVersion` | 1 (2 in `protocol-v2.json`) | Written into every result file. Must match the number in the file name |
 | `namespace`, `deployment`, `service` | `thesis`, `probe-service`, `probe-service` | The workload |
 | `url` | `http://localhost:30080/probe` | Endpoint the load goes to |
 | `replicas` | 3 | Replicas, one per worker node |

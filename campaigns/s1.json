@@ -1,6 +1,6 @@
 {
   "name": "s1",
-  "protocol": "protocol/protocol-v1.json",
+  "protocol": "protocol/protocol-v2.json",
   "scenario": "scenarios/s1-valid-change.json",
   "validRuns": 20,
   "maxBlocks": 25,

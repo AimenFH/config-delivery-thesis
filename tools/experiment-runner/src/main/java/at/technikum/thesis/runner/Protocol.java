@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public record Protocol(
         int protocolVersion,
@@ -45,6 +47,8 @@ public record Protocol(
         Workload workload,
         Database database
 ) {
+
+    private static final Pattern FILE_VERSION = Pattern.compile("protocol-v(\\d+)\\.json");
 
     public record Database(
             String namespace,
@@ -117,6 +121,11 @@ public record Protocol(
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .readValue(file.toFile(), Protocol.class);
         List<String> problems = protocol.problems();
+        Matcher fileVersion = FILE_VERSION.matcher(file.getFileName().toString());
+        if (fileVersion.matches() && !fileVersion.group(1).equals(Integer.toString(protocol.protocolVersion()))) {
+            problems.add("the file name says version " + fileVersion.group(1) + ", protocolVersion is "
+                    + protocol.protocolVersion());
+        }
         if (!problems.isEmpty()) {
             throw new IllegalArgumentException(file + ": " + String.join("; ", problems));
         }

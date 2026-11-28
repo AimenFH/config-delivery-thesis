@@ -201,7 +201,8 @@ class EvaluateCampaignTest {
     private static void campaign(Path dir) throws Exception {
         CampaignConfig.Loaded loaded = CampaignConfig.read(Fixtures.ROOT.resolve("campaigns/s1.json"))
                 .load(Fixtures.ROOT);
-        CampaignRecord campaign = new CampaignRecord("20261115-200000_s1", loaded.config(), loaded.protocol(),
+        Protocol protocol = Fixtures.protocol();
+        CampaignRecord campaign = new CampaignRecord("20261115-200000_s1", loaded.config(), protocol,
                 loaded.scenario(), APPROACHES, List.of(List.of("way-a", "way-b", "way-c"),
                 List.of("way-b", "way-a", "way-c")));
         Fixtures.JSON.writerWithDefaultPrettyPrinter().writeValue(dir.resolve("campaign.json").toFile(), campaign);
@@ -212,7 +213,7 @@ class EvaluateCampaignTest {
                     dir.resolve("approaches").resolve(approach + ".json"));
         }
 
-        Evaluator evaluator = new Evaluator(loaded.protocol(), loaded.scenario(), loaded.approaches());
+        Evaluator evaluator = new Evaluator(protocol, loaded.scenario(), loaded.approaches());
         ResultWriter store = new ResultWriter(dir);
         List<Observation> staggered = load(0, 12_000, (pod, at) ->
                 at < (pod.equals(A) ? 95_000 : pod.equals(B) ? 95_200 : 95_500) ? "v1" : "v2");

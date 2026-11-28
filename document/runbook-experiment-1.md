@@ -450,8 +450,10 @@ No class in `tools/experiment-runner/` changes in these steps.
 Step 4 changes the protocol file. The plan's list for adding an approach does not
 name this step, and the plan says that a change of the protocol needs a new
 protocol version. Way D was added on 2026-11-21 with `protocolVersion` still 1.
-The decision is open, see
-[journal entry 10](journal/10-way-d-argo-cd-and-helm.md#open-points).
+Since 2026-11-28 the full campaigns use `protocol/protocol-v2.json`, which
+includes Way D, see the
+[decision entry](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
+A new approach added now needs `protocol/protocol-v3.json`.
 
 Way D does not follow step 1 to the letter. Its folder `deploy/way-d-gitops/`
 holds the Argo CD Application, and the Deployment and the Service come from a

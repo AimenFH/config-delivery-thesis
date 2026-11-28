@@ -1,6 +1,6 @@
 {
   "name": "s3",
-  "protocol": "protocol/protocol-v1.json",
+  "protocol": "protocol/protocol-v2.json",
   "scenario": "scenarios/s3-infra-outage.json",
   "validRuns": 10,
   "maxBlocks": 25,

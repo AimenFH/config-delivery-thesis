@@ -92,6 +92,43 @@ class ProtocolTest {
     }
 
     @Test
+    void protocol_version_two_differs_from_version_one_only_in_the_version_number() throws Exception {
+        Protocol versionTwo = Fixtures.protocolV2();
+
+        assertEquals(2, versionTwo.protocolVersion());
+        assertEquals(List.of(), versionTwo.problems());
+        assertEquals(Fixtures.protocolWith(tree -> tree.put("protocolVersion", 2)), versionTwo);
+    }
+
+    @Test
+    void protocol_version_two_names_image_0_3_0_and_the_database() throws Exception {
+        Protocol versionTwo = Fixtures.protocolV2();
+
+        assertEquals("probe-service:0.3.0", versionTwo.workload().image());
+        assertEquals(new Protocol.Database("data", "postgres-0", "postgres", "thesis", "probe", "probe_request"),
+                versionTwo.database());
+    }
+
+    @Test
+    void read_fails_when_the_file_name_and_protocolVersion_disagree(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("protocol-v3.json");
+        ObjectNode tree = (ObjectNode) Fixtures.JSON.readTree(Fixtures.PROTOCOL_V2.toFile());
+        Files.writeString(file, tree.toString());
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> Protocol.read(file));
+        assertTrue(failure.getMessage().contains("the file name says version 3, protocolVersion is 2"),
+                failure.getMessage());
+    }
+
+    @Test
+    void read_accepts_a_file_name_without_a_version(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("protocol.json");
+        Files.writeString(file, Fixtures.JSON.readTree(Fixtures.PROTOCOL_V2.toFile()).toString());
+
+        assertEquals(Fixtures.protocolV2(), Protocol.read(file));
+    }
+
+    @Test
     void rejectsABaselineOrObservationOfZero() throws Exception {
         Protocol noBaseline = Fixtures.protocolWith(tree -> tree.put("baselineSeconds", 0));
         Protocol noObservation = Fixtures.protocolWith(tree -> tree.put("observationSeconds", 0));

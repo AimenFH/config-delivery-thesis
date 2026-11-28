@@ -16,7 +16,9 @@ The setup has three goals:
    measurement are used for every approach. Only the configuration path changes.
 
 Since protocol version 1 (2026-11-15) the third goal is enforced by the structure
-of the code. Everything that measures is a fixed core. An approach is a folder
+of the code. The smoke campaigns use version 1, and the full campaigns use
+version 2, frozen on 2026-11-28 with four approaches, image 0.3.0 and the
+database ([decision](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns)). Everything that measures is a fixed core. An approach is a folder
 with manifests and one descriptor file, and the core reaches it only through an
 adapter. The specification is [docs/experiment-plan.md](../docs/experiment-plan.md).
 
@@ -78,7 +80,7 @@ The diagram is the one of the plan.
 
 ```mermaid
 flowchart TB
-    subgraph core["Fixed core, protocol version 1: identical for every approach"]
+    subgraph core["Fixed core, protocol versions 1 and 2: identical for every approach"]
         protocol["protocol file<br/>every constant"]
         scen["scenario files<br/>S1 valid change, S2 invalid configuration, S3 outage,<br/>S4 rapid changes, S5 invalid configuration and restart"]
         campaign["Campaign<br/>randomized blocks, fresh deployment, retries"]
@@ -254,7 +256,10 @@ outside without a new endpoint.
 S2 runs with the [readiness gate](probe-api.md#the-readiness-gate) on. Without it
 an invalid `timeoutMs` changes nothing in the service and S2 would repeat S1. The
 120 s before the fix stand for the time an operator needs to notice. They are
-fixed by the scenario and are not a result.
+fixed by the scenario and are not a result. Protocol version 2 keeps this gate,
+which makes a pod not ready. A mode that keeps the last good values and stays
+ready is not measured, see the
+[decision](../docs/DECISIONS.md#2026-11-28-protocol-version-2-keeps-the-readiness-gate-that-makes-a-pod-unready).
 
 In S3 `infraDown` scales the infrastructure Deployments of the approach under test
 to 0 and `infraUp` scales them back. The core restores them at the end of every
@@ -459,7 +464,7 @@ connection for each request.
 | Argo CD runs with self-heal off | The correction of drift, a main reason for GitOps, is not part of the experiment | Stated |
 | Argo CD runs in the background of every run since 2026-11-21 | Numbers from earlier campaigns were measured without it | A smoke campaign before the full campaigns, see [journal entry 10](journal/10-way-d-argo-cd-and-helm.md#open-points) |
 | Each approach is measured in one configuration | Way B's 90 s is its `refreshDelay`, Way A's window depends on readiness time and surge settings | Results describe configurations, settings documented |
-| All replicas share one PostgreSQL, and it is not in the readiness group | A pod without its database stays ready and answers 503. The runner reaches the database only when it empties the table before a run, so a database that is down then stops the campaign, and one that fails during a run shows only as 503 answers | Stated, see [journal entry 12](journal/12-database-behind-the-probe-service.md#open-points) |
+| All replicas share one PostgreSQL, and it is not in the readiness group | A pod without its database stays ready and answers 503. The runner reaches the database only when it empties the table before a run, so a database that is down then stops the campaign, and one that fails during a run shows only as 503 answers | Kept in protocol version 2, so a database fault hits all four Ways in the same way, see the [decision](../docs/DECISIONS.md#2026-11-28-the-database-stays-out-of-the-readiness-group) |
 | Smoke campaigns before 2026-11-28 ran image 0.2.0 on Spring Boot 3.3.4 without a database | Their numbers are not comparable with later ones | The image is in `fingerprint.json` of every campaign |
 | S3 takes all delivery components of an approach down at once | For Way C the effects of Config Server and RabbitMQ are not separated, for Way D those of the three Argo CD components | Stated |
 
