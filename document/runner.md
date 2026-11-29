@@ -333,7 +333,7 @@ One run, with the step numbers of the plan:
 
 | # | Step | On failure |
 |---|---|---|
-| 1 | `release` of every approach that has one (only Way D). With `infrastructureScope` `run` (protocol version 3): scale the tools of every other approach to 0 and those of this approach up, each with `rollout status`. Then delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
+| 1 | `release` of every approach that has one (only Way D). With `infrastructureScope` `run` (protocol version 3): scale the tools of every other approach to 0 and those of this approach up, each with `rollout status`, and for a tool at 0 wait until its pods are deleted. Then delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
 | 2 | `reset` of the approach, then `sourceCheck` if it has one | Campaign stops on a failed `reset` |
 | 3 | `kubectl apply -f` of every manifest, wait for the rollout, set `CONFIG_GATE_ENABLED`, wait for the rollout again | Campaign stops |
 | 4 | Settle: wait 100 s | |

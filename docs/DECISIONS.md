@@ -1804,7 +1804,11 @@ the new `protocol/protocol-v3.json`, which is otherwise equal to version 2. With
 2. In every run, after the `release` step and before the Deployment of the
    service is deleted, it scales the tools of every other approach to 0 and
    those of the approach under test to their kept count, each followed by
-   `kubectl rollout status`. The settle time of 100 s follows as before.
+   `kubectl rollout status`. For a tool scaled to 0 it then waits with
+   `kubectl wait --for=delete pod` on the selector of its Deployment until no pod
+   is left, also none that is still shutting down. A fixed pause was rejected: it
+   either waits longer than needed or too short, and it never reports a pod that
+   hangs. The settle time of 100 s follows as before.
 3. The invariant check before the load requires the tools of the approach under
    test to be up and ready, and every tool of another approach at 0 desired and
    0 existing replicas. Otherwise the campaign stops.
@@ -1823,7 +1827,9 @@ The tools of a Way are freshly started at the beginning of each of its runs; the
 settle time of 100 s lies between the start and the first change. The results of
 version 3 are not directly comparable with the smoke results of versions 1 and 2,
 so all five smoke campaigns are run again. The protocol schema has one field more
-and the runner 10 more tests (569).
+and the runner 12 more tests (571). A first S1 smoke campaign on version 3,
+`results/raw/20261129-105248_s1-smoke`, was stopped by hand after one VALID Way D
+run, before the wait for deleted pods was added.
 
 ---
 
