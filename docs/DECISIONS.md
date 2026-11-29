@@ -1833,6 +1833,141 @@ run, before the wait for deleted pods was added.
 
 ---
 
+## 2026-11-29: Every Way is measured in a default and a hardened profile
+
+**Problem.** The smoke campaigns show failures that teams in practice fix with
+settings their tools already offer. Reloader misses a change made while it is
+down (Way A, S3). The Watcher sends no refresh to pods that the readiness gate
+made unready, so Way B does not recover in S2 and S5. The Way C trigger fails
+during the outage and nobody repeats it (S3). Argo CD did not apply the commit
+within 150 s after it came back (Way D, S3): its log shows a refresh 1 s after
+the start, while the repo-server was not ready yet, then "Skipping auto-sync:
+application status is Unknown", and the next try only after its resync period
+of 2 minutes plus up to 1 minute of jitter. The entry of 2026-11-21
+measures each Way as teams commonly run it, with nothing built for it. That
+answers what a Way does out of the box, but not what it costs to make it
+robust, which a team choosing a Way also needs to know.
+
+**Rejected.**
+- Only the default profile, with the fixes discussed in the text. The decision
+  model would have no measured value for a Way that has been hardened.
+- Only a hardened profile. The numbers would then describe my choice of fixes
+  more than the mechanisms. Some fixes, such as validating the configuration in
+  CI before the merge, stop the invalid commit for every Way, and S2 and S5
+  would no longer measure anything.
+- Hardened runs in all five scenarios, or in S2, S3 and S5 for every hardened
+  Way. A fix acts only in the scenario where its failure happens. Elsewhere the
+  hardened Way behaves like the default one, and the runs would cost about 17
+  hours to measure the same thing twice.
+- Two Config Server replicas for Way C. S3 scales every replica to 0, so no
+  scenario can show what a second replica does.
+- A hardened Way D. The documented setting, a reconciliation period of 30 s,
+  needs a second Argo CD configuration, and Git webhooks, the usual fix, cannot
+  reach a kind cluster. Way D's slow catch-up after the outage is its result.
+- Repeating every trigger sent during the outage, for Way D too. Way D's trigger
+  does not fail when Argo CD is down, so in practice nobody would repeat it.
+- Patching the one tool Deployment of a Way before each run instead of separate
+  hardened Deployments. Every run would start with an extra rollout of the
+  tool, and a campaign that stops halfway would leave the tool in a profile
+  nobody can see.
+
+**Chosen.** Two profiles per Way. The default profile stays as it is and gives
+the main result. The hardened profile is the same Way with the fixes for the
+failures seen in the smoke runs. A fix belongs in it only if the tool itself
+documents it, if it is configuration or an official component and no code of
+my own, and if it is listed in `declared` with its cost in components,
+operator actions and RBAC. Each hardened Way runs only in the scenarios where
+its fix acts, plus a short S1 control campaign that measures what the fix costs
+in CPU, memory and components:
+
+| Hardened Way | Fix | Source | Runs in |
+|---|---|---|---|
+| `way-a-hardened` | Reloader with `--reload-on-create=true` and `--sync-after-restart=true` | Reloader v1.4.22 chart README and source | S3, S1 control |
+| `way-b-hardened` | Watcher env `SPRING_CLOUD_KUBERNETES_DISCOVERY_INCLUDENOTREADYADDRESSES=true` | Spring Cloud Kubernetes 3.1.x discovery property, its use by the Watcher shown in the source | S2, S5, S1 control |
+| `way-c-hardened` | Client `spring.cloud.config.fail-fast=true`, `retry.enabled=true`, `retry.max-attempts=100` | Spring Cloud Config client 5.1.0, the version probe-service resolves; no extra library | S3, S1 control |
+
+A hardened tool is its own Deployment with its own name and pod label, so the
+per-run isolation of protocol version 3 keeps exactly one variant up. A hardened
+descriptor names its default with `variantOf`. Where a hardened Way has no row
+for a scenario, the decision model uses the default row, because the fix does
+not act there. Fixes that act before delivery, such as CI validation, are
+discussed in the text and not measured. The measurement fixes for S3 are
+separate and apply to both profiles; they are part of protocol version 4.
+
+**Cost.** About 11 hours more campaign time on top of about 31 hours. Each
+hardened Way needs its own descriptor and a smoke campaign. The hardened
+Reloader restarts probe-service once when it starts, even without a missed
+change, because it adds its own environment variable to the pod template. The
+benefit of a second Config Server replica, surviving the loss of one, is not
+tested by any scenario. The design was reviewed on 29 November for the code
+structure and for Kubernetes before it was built. My professor has not agreed
+to the change of method yet. I build the hardened profile first and ask him in
+the meeting, so it may still be dropped.
+
+---
+
+## 2026-11-29: Protocol version 4 observes S3 for 420 s after infraUp and repeats a trigger that failed in the outage
+
+**Problem.** Two results of the S3 smoke campaigns come from the instrument,
+not from the Ways. The run ends 150 s after `infraUp`. Argo CD's controller
+log of the rerun on 29 November shows a refresh 1 s after `infraUp`, a
+comparison that fails because the repo-server is not ready yet, the line
+"Skipping auto-sync: application status is Unknown", and the next try only
+after its resync period of 2 minutes plus up to 1 minute of jitter. So Way D
+was flagged `LOST_UPDATE` although it would have caught up. Way C's
+`busrefresh` fails while Config Server is down, nobody repeats it, and two
+pods stay on v1. A team would see the failed pipeline step and run it again.
+The runner also does not check the database before the load (journal 12,
+open point 2).
+
+**Rejected.**
+- 240 s or 300 s after `infraUp`. The worst case for Argo CD, with the start of
+  its three parts, a resync after 180 s, rendering and a rollout of three pods,
+  is about 300 s and leaves no margin.
+- An override keyed by the scenario name in the protocol file. A wrong name
+  would silently give 150 s.
+- A longer observation for Way D only, already rejected on 28 November: it
+  would change what U4 means for one Way.
+- Repeated triggers as a new scenario step. The step executor stops the
+  campaign on the first failed step and takes the run end from the last
+  record, so every repeat would move the end of the run.
+- Repeating every trigger sent during the outage. Way D's trigger succeeds
+  while Argo CD is down, so in practice nobody would repeat it.
+- Repeating as soon as the tools report ready. Config Server can answer
+  before the probe pods have their queues in RabbitMQ again, and the refresh
+  then reaches no pod without any error.
+
+**Chosen.** Protocol version 4 is version 3 plus these optional fields, which
+keep the behaviour of versions 1 to 3 when missing:
+
+1. `observationSecondsAfterInfraUp`: 420. A run with an `infraUp` step ends 420 s
+   after that step; every other run ends `observationSeconds`, 150 s, after its
+   last step. Phase H stays 150 s.
+2. `repeatFailedTriggers` with `repeatIntervalSeconds` 5 and
+   `repeatDeadlineSeconds` 60. After `infraUp`, the runner waits for the rollout
+   of the Way's tools and for the optional `readyCheck` command of its
+   descriptor, then repeats every trigger that failed during the outage until
+   it succeeds or the deadline in wall time has passed. The attempts are kept as
+   a list on the record of the commit. The run end does not move, and the wait
+   is not part of the `infraUp` record, so U4 keeps its meaning. A trigger that
+   failed during the outage and has no successful repeat makes the run INVALID;
+   `TRIGGER_FAILED` stays a flag.
+3. Before the load, the invariant check requires the condition `Ready` on the
+   pod `postgres-0`.
+
+Way C's descriptor gets a `readyCheck` that passes when RabbitMQ lists a
+consumer for every probe pod. The core runs it as a command and knows nothing
+about RabbitMQ. Version 4 also lists the three hardened descriptors of the
+entry before this one. Its constants are checked on the work laptop and
+corrected inside version 4 before it is frozen.
+
+**Cost.** An S3 run grows from 360 s to 630 s, about 2.5 hours more for the full
+campaigns. Smoke results of versions 1 to 3 are not comparable for S3. The
+evaluator and the step executor get new rules with their own tests. None of it
+is built yet.
+
+---
+
 <!-- Template for new entries:
 
 ## YYYY-MM-DD — <decision in one line>

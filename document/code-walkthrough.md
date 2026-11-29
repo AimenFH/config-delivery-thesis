@@ -5,8 +5,9 @@ probe-service well enough to defend it. It has four parts:
 
 1. [The classes](#the-classes): what each one does, what goes in and out, which
    section of the plan it implements, and the one thing that is easy to get wrong.
-2. [The metrics](#the-metrics): the formula of all 27 metric ids and one worked
-   example each, taken from a unit test with hand-calculated values.
+2. [The metrics](#the-metrics): the formula of the 27 metric ids of S1 to S3 and
+   one worked example each, taken from a unit test with hand-calculated values.
+   The seven S4 ids, Q1 to Q7, are not described here yet.
 3. [The scenarios](#the-scenarios): the timeline of each and what every approach
    did in the smoke run of 2026-11-15.
 4. [One S1 run through the code](#one-s1-run-through-the-code), from `Runner.main`
@@ -372,7 +373,7 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 
 #### `RunMetrics`, `Metric`, `MetricId`
 
-- Does: `MetricId` lists the 27 ids with criterion, title, unit and whether the
+- Does: `MetricId` lists the 34 ids with criterion, title, unit and whether the
   metric is primary. `Metric` is one value of one column. `RunMetrics` is the
   result of one run: verdict, reasons, flags, `commitSucceeded`, metrics.
 - In and out: produced by `Evaluator.evaluate`.

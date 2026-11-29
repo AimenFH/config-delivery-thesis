@@ -16,9 +16,12 @@ The setup has three goals:
    measurement are used for every approach. Only the configuration path changes.
 
 Since protocol version 1 (2026-11-15) the third goal is enforced by the structure
-of the code. The smoke campaigns use version 1, and the full campaigns use
-version 2, frozen on 2026-11-28 with four approaches, image 0.3.0 and the
-database ([decision](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns)). Everything that measures is a fixed core. An approach is a folder
+of the code. The smoke campaigns up to 2026-11-28 used version 1. Version 2,
+frozen on 2026-11-28 with four approaches, image 0.3.0 and the database
+([decision](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns)),
+was replaced on 2026-11-29 by version 3, which runs every Way with only its own
+tools ([decision](../docs/DECISIONS.md#2026-11-29-protocol-version-3-runs-every-way-with-only-its-own-tools)).
+All ten campaign files, smoke and full, point to version 3. Everything that measures is a fixed core. An approach is a folder
 with manifests and one descriptor file, and the core reaches it only through an
 adapter. The specification is [docs/experiment-plan.md](../docs/experiment-plan.md).
 
@@ -300,7 +303,7 @@ reaches the running process and what makes it take effect.
 | Activation | Rolling restart, started by Reloader | Configuration Watcher calls `/actuator/refresh` after `refreshDelay` | `POST /actuator/busrefresh` on the Config Server, sent to every replica over RabbitMQ | Rolling restart, started by the sync: the annotation `checksum/config` of the pod template changes |
 | Pod restarted? | Yes (new `startedAt`) | No | No | Yes |
 | Extra components | Reloader | Configuration Watcher | Config Server, RabbitMQ | Argo CD application controller, repo server, Redis |
-| Status | Working | Working | Working | Working by hand. Not run by the runner yet |
+| Status | Working | Working | Working | Working. Run by the runner since 2026-11-21, in all five smoke campaigns since 2026-11-28 |
 
 ### Way A in detail
 
@@ -415,6 +418,132 @@ Deployment name. In one change by hand on 2026-11-21 the first answer with v2
 came 21 s after the refresh request and the last answer with v1 after 49 s. Steps
 by hand are in the [Way D runbook](runbook-way-d.md).
 
+## Protocol version 4 and the hardened profile
+
+Designed on 2026-11-29 and reviewed the same day for the code structure and for
+Kubernetes. Not built yet. The reasons are in two decisions:
+[protocol version 4](../docs/DECISIONS.md#2026-11-29-protocol-version-4-observes-s3-for-420-s-after-infraup-and-repeats-a-trigger-that-failed-in-the-outage)
+and [the hardened profile](../docs/DECISIONS.md#2026-11-29-every-way-is-measured-in-a-default-and-a-hardened-profile).
+The work plan is in [journal entry 15](journal/15-final-plan-and-design-review.md).
+
+Version 4 changes two things: how S3 is measured, for every Way, and which
+variants of a Way are measured.
+
+### S3 is observed until Argo CD can catch up
+
+Times count from the first step of S3. Version 3 stops watching 150 s after
+`infraUp`; version 4 stops 420 s after it.
+
+```mermaid
+flowchart LR
+    down["0 s<br/>infraDown"] --> commit["30 s<br/>commit v2"] --> del["60 s<br/>deletePod"] --> up["120 s<br/>infraUp"]
+    up --> stop3["270 s<br/>end in version 3"]
+    up --> stop4["540 s<br/>end in version 4"]
+```
+
+Why 420 s: after a full outage Argo CD skips its first chance to sync, so its
+catch-up needs one full resync period.
+
+```mermaid
+sequenceDiagram
+    participant R as Runner
+    participant C as Argo CD controller
+    participant S as Repo server
+    participant P as probe-service pods
+    R->>C: infraUp, scale to 1
+    R->>S: infraUp, scale to 1
+    C->>S: compare app at about +1 s
+    S--xC: not ready yet
+    Note over C: status Unknown, auto-sync skipped
+    Note over C: waits for resync, 120 s plus up to 60 s jitter
+    C->>S: compare again
+    S-->>C: v2 rendered
+    C->>P: sync, rolling restart of 3 pods, about 75 to 90 s
+    Note over R,P: worst case about 300 s after infraUp, 420 s leaves margin
+```
+
+### A trigger that failed in the outage is repeated
+
+Only a trigger that visibly failed is repeated, as a team would rerun a failed
+pipeline step. In the smoke runs that is Way C's `busrefresh`. Way D's trigger
+succeeds even while Argo CD is down, so it is never repeated.
+
+```mermaid
+sequenceDiagram
+    participant R as Runner
+    participant K as Kubernetes
+    participant D as Descriptor readyCheck
+    participant T as Trigger, busrefresh
+    Note over R: commit at 30 s, trigger fails, Config Server is down
+    R->>K: infraUp at 120 s
+    R->>K: wait for the rollout of the Way's tools
+    R->>D: run readyCheck until it passes
+    Note over D: Way C passes when RabbitMQ lists a consumer for every probe pod
+    loop every 5 s, until success or 60 s have passed
+        R->>T: repeat the trigger
+    end
+    Note over R: every attempt is stored on the commit's record, the run end does not move
+```
+
+No successful repeat makes the run INVALID. The core runs `readyCheck` as a
+command from the descriptor and knows nothing about RabbitMQ.
+
+### Default and hardened variants
+
+A hardened variant is the same Way with the setting its tool documents for the
+failure seen in the smoke runs. It is a separate descriptor that names its
+default with `variantOf`, and its tool is a separate Deployment with its own pod
+label. Protocol version 3 already runs only the tools of the Way under test, so
+exactly one variant of a tool is up in a run.
+
+```mermaid
+flowchart TB
+    subgraph run["One run of way-a-hardened"]
+        rh["reloader-hardened<br/>replicas 1"]
+    end
+    subgraph held["Held at 0 in the same run"]
+        r["reloader-reloader"]
+        w["config-watcher"]
+        wh["config-watcher-hardened"]
+        cs["config-server, rabbitmq"]
+        argo["argocd-redis, repo-server, controller"]
+    end
+    rh -- "restarts on a missed change" --> probe["probe-service, 3 pods"]
+```
+
+| Variant | Setting | Fixes | Runs in |
+|---|---|---|---|
+| `way-a-hardened` | Reloader `--reload-on-create=true` and `--sync-after-restart=true` | A change made while Reloader was down is applied when it starts | S3, S1 control |
+| `way-b-hardened` | Watcher env `SPRING_CLOUD_KUBERNETES_DISCOVERY_INCLUDENOTREADYADDRESSES=true` | The fix after an invalid configuration also reaches pods that the gate made not ready | S2, S5, S1 control |
+| `way-c-hardened` | Client `fail-fast`, `retry.enabled`, `retry.max-attempts` 100 | A pod that starts during the outage keeps trying until Config Server is back | S3, S1 control |
+| Way D | none | The documented fixes, Git webhooks or a 30 s reconciliation, cannot reach kind or need a second Argo CD configuration | |
+
+Each variant runs only in the scenarios where its setting acts. Elsewhere it
+would behave like its default, and the decision model uses the default row
+there. The S1 control campaign, about 5 runs per variant, measures what a
+setting costs in CPU, memory and components, because those metrics are
+reported only in S1.
+
+Which approaches run in which campaign:
+
+| Campaign | Runs | Held at 0 |
+|---|---|---|
+| S1, S4 | `way-a` to `way-d` | the three hardened tools |
+| S2, S5 | `way-a` to `way-d`, `way-b-hardened` | the other hardened tools |
+| S3 | `way-a` to `way-d`, `way-a-hardened`, `way-c-hardened` | the hardened Watcher |
+| S1 control | the three hardened variants | every default tool |
+
+A campaign file therefore has two lists: the approaches that run, and the full
+set of the protocol whose tools are held at 0. After a campaign only the
+default tools are started again, so two Reloaders or two Watchers never act
+together.
+
+Known effects that go into the thesis text: the hardened Reloader restarts
+probe-service once when it starts, even without a missed change, because it
+adds its own environment variable to the pod template. A second Config Server
+replica is not part of `way-c-hardened`, because S3 scales every replica to 0
+and no scenario could show its effect.
+
 ## Design decisions
 
 Each decision is recorded in full, with rejected alternatives, in
@@ -440,6 +569,8 @@ Each decision is recorded in full, with rejected alternatives, in
 | Argo CD without self-heal, on its own branch | It must not undo the gate setting of the runner or the Deployment of another approach |
 | Way D's trigger is a refresh request | It stands for the webhook that GitHub cannot send to a local cluster |
 | probe-service writes one row to PostgreSQL per request | The service under test uses a database while it answers, as the professor asked, and `timeoutMs` gets a real effect |
+| S3 observed 420 s after `infraUp`, failed triggers repeated (protocol version 4, designed) | Argo CD needs one full resync after an outage, and a team reruns a failed pipeline step |
+| A hardened variant per Way where a documented setting fixes a smoke-run failure (designed) | The decision model needs what it costs to make a Way robust, not only its behaviour out of the box |
 | Database settings through one Secret, outside the four delivery paths | The database is not the configuration under test, so it must not differ between the Ways |
 
 ## Data flow of one observation
@@ -463,12 +594,16 @@ connection for each request.
 |---|---|---|
 | All kind nodes share one clock and kernel | Real clock offset between nodes is not reproduced | Primary metric is measured on the runner's clock; stated as a threat to validity |
 | Nodes share the machine's CPUs | Heavy background load can distort results | No other heavy work during measurement campaigns |
+| The runner, PostgreSQL, Loki and the delivery tools run on the same laptop as the cluster | A busy moment delays requests of the runner itself. In the S2 smoke campaign of 2026-11-28 one Way D attempt was INVALID for schedule lag | The schedule lag check makes such a run INVALID and the campaign repeats it. On Google the runner gets its own VM |
+| Constants were measured on the MacBook | Way B's `refreshDelay` of 90 s comes from the slowest kubelet delay measured there; the settle time and Way A's `preStop` delay too | Measured again on the work laptop before the full campaigns, see [journal entry 13](journal/13-protocol-version-2.md#open-points) |
+| The tools of a Way start fresh at the start of each of its runs (protocol version 3) | In practice these tools run for days. A tool that has just started may react differently, and the Watcher sends one refresh when it starts | The 100 s settle time lies between the start and the first change. Not measured, see [journal entry 14](journal/14-only-the-tools-of-one-way.md#open-points) |
+| The cluster is kind on one machine, not a managed cluster | A managed cluster differs: a managed database such as Cloud SQL, a LoadBalancer in place of a NodePort on localhost, Git webhooks that can reach Config Server and Argo CD | One run on Google Kubernetes Engine after the kind campaigns, written up as a replication |
 | A replica is only observed when a request reaches it | Measured window is a lower bound | Sampling bound derived and reported |
 | Way C and Way D read from GitHub over the internet | Their commit and propagation times include network latency | Kept for realism. P3 and the `sourceCheck` duration are recorded per run |
 | Argo CD runs with self-heal off | The correction of drift, a main reason for GitOps, is not part of the experiment | Stated |
-| Argo CD runs in the background of every run since 2026-11-21 | Numbers from earlier campaigns were measured without it | A smoke campaign before the full campaigns, see [journal entry 10](journal/10-way-d-argo-cd-and-helm.md#open-points) |
+| From 2026-11-21 to 2026-11-29 Argo CD and the tools of every other Way ran in the background of every run | Numbers from those smoke campaigns were measured with tools of other Ways on the same nodes | Protocol version 3 runs each Way with only its own tools; the smoke campaigns are run again on it |
 | Each approach is measured in one configuration | Way B's 90 s is its `refreshDelay`, Way A's window depends on readiness time and surge settings | Results describe configurations, settings documented |
-| All replicas share one PostgreSQL, and it is not in the readiness group | A pod without its database stays ready and answers 503. The runner reaches the database only when it empties the table before a run, so a database that is down then stops the campaign, and one that fails during a run shows only as 503 answers | Kept in protocol version 2, so a database fault hits all four Ways in the same way, see the [decision](../docs/DECISIONS.md#2026-11-28-the-database-stays-out-of-the-readiness-group) |
+| All replicas share one PostgreSQL, and it is not in the readiness group | A pod without its database stays ready and answers 503. The runner reaches the database only when it empties the table before a run, so a database that is down then stops the campaign, and one that fails during a run shows only as 503 answers | Kept in protocol versions 2 and 3, so a database fault hits all four Ways in the same way, see the [decision](../docs/DECISIONS.md#2026-11-28-the-database-stays-out-of-the-readiness-group) |
 | Smoke campaigns before 2026-11-28 ran image 0.2.0 on Spring Boot 3.3.4 without a database | Their numbers are not comparable with later ones | The image is in `fingerprint.json` of every campaign |
 | S3 takes all delivery components of an approach down at once | For Way C the effects of Config Server and RabbitMQ are not separated, for Way D those of the three Argo CD components | Stated |
 

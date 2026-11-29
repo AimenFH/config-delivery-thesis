@@ -6,6 +6,14 @@ change needs a new protocol version, a dated entry in
 [DECISIONS.md](DECISIONS.md), and a new run of every approach. The build is
 described in [claude-code-build-prompt.md](claude-code-build-prompt.md).
 
+Later versions keep every rule of this document and add to it. Version 2
+(2026-11-28) adds Way D, scenarios S4 and S5, image 0.3.0 and the database;
+version 3 (2026-11-29) runs each Way with only its own tools. Each addition has
+its entry in [DECISIONS.md](DECISIONS.md) and its journal entry
+([13](../document/journal/13-protocol-version-2.md),
+[14](../document/journal/14-only-the-tools-of-one-way.md)). The protocol file
+named by a campaign is what a campaign actually ran.
+
 ## Summary
 
 - One protocol file holds every constant of the experiment: 3 replicas, 50 req/s,

@@ -170,7 +170,9 @@ had E4 3 and R1 28.3 s for Way A.
 2. A second gate mode in probe-service that keeps the last good values where the
    gate now makes the pod unready. Cloudflare, Azure and Google all moved to this
    after their outages. It needs a new image, so the decision has to come before
-   the full campaigns.
+   the full campaigns. Closed on 28 November: the gate stays as it is, and
+   keeping the last good values goes into the thesis text, see the
+   [decision](../../docs/DECISIONS.md#2026-11-28-protocol-version-2-keeps-the-readiness-gate-that-makes-a-pod-unready).
 3. The full campaigns get longer. With four approaches: about 8.9 hours for S1,
    5.8 hours each for S2, S3 and S5, and 4.5 hours for S4, together about 31
    hours.
