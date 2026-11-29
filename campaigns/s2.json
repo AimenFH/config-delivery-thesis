@@ -1,6 +1,6 @@
 {
   "name": "s2",
-  "protocol": "protocol/protocol-v2.json",
+  "protocol": "protocol/protocol-v3.json",
   "scenario": "scenarios/s2-invalid-config.json",
   "validRuns": 10,
   "maxBlocks": 25,

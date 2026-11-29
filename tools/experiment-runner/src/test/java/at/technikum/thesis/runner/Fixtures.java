@@ -11,6 +11,7 @@ final class Fixtures {
     static final Path ROOT = Path.of("../..");
     static final Path PROTOCOL = ROOT.resolve("protocol/protocol-v1.json");
     static final Path PROTOCOL_V2 = ROOT.resolve("protocol/protocol-v2.json");
+    static final Path PROTOCOL_V3 = ROOT.resolve("protocol/protocol-v3.json");
     static final ObjectMapper JSON = new ObjectMapper();
 
     private Fixtures() {
@@ -22,6 +23,10 @@ final class Fixtures {
 
     static Protocol protocolV2() throws Exception {
         return Protocol.read(PROTOCOL_V2);
+    }
+
+    static Protocol protocolV3() throws Exception {
+        return Protocol.read(PROTOCOL_V3);
     }
 
     static Protocol protocolWith(Consumer<ObjectNode> change) throws Exception {

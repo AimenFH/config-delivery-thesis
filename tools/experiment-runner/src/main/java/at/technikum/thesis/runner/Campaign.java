@@ -36,6 +36,7 @@ public final class Campaign {
     private final ClusterControl cluster;
     private final ObjectMapper json = new ObjectMapper();
     private final Map<String, DeliveryAdapter> adapterOf = new LinkedHashMap<>();
+    private final Map<ApproachDescriptor.Infrastructure, Integer> upReplicas = new LinkedHashMap<>();
     private String firstImageId;
 
     public Campaign(CampaignConfig.Loaded loaded, Supplier<Sampler> samplers, RunJudge judge,
@@ -81,6 +82,15 @@ public final class Campaign {
                     directory.resolve("approaches").resolve(descriptor.name() + ".json").toFile(), descriptor);
             adapterOf.put(descriptor.name(), adapters.apply(descriptor));
         }
+        upReplicas.clear();
+        if (loaded.protocol().runScopedInfrastructure()) {
+            try {
+                startAllInfrastructure(new RunnerClock());
+            } catch (CampaignStopped stopped) {
+                System.out.println("Campaign stopped: " + stopped.getMessage());
+                return 1;
+            }
+        }
         Fingerprint.collect(loaded.protocol(), loaded.approaches(), commands, new RunnerClock())
                 .write(directory.resolve("fingerprint.json"));
         RunStore store = stores.apply(directory);
@@ -89,6 +99,17 @@ public final class Campaign {
                 campaignId, config.validRuns(), config.maxBlocks(), directory.toAbsolutePath());
         Map<String, Integer> valid = new LinkedHashMap<>();
         names.forEach(name -> valid.put(name, 0));
+        try {
+            return blocks(blocks, store, campaignId, config, valid);
+        } finally {
+            if (loaded.protocol().runScopedInfrastructure()) {
+                restoreAllInfrastructure();
+            }
+        }
+    }
+
+    private int blocks(List<List<String>> blocks, RunStore store, String campaignId, CampaignConfig config,
+                       Map<String, Integer> valid) throws Exception {
         try {
             for (int block = 1; block <= blocks.size() && !reached(valid, config.validRuns()); block++) {
                 List<String> order = blocks.get(block - 1);
@@ -134,6 +155,9 @@ public final class Campaign {
                 must("the release of " + each.name(), released.get());
             }
         }
+        if (protocol.runScopedInfrastructure()) {
+            isolate(adapter, preparation);
+        }
         must("deleting the Deployment", cluster.deleteDeployment(preparation));
         must("waiting until the pods are gone", cluster.waitUntilPodsGone(preparation));
         must("emptying the table " + protocol.database().table(), cluster.emptyTable(preparation));
@@ -150,7 +174,7 @@ public final class Campaign {
 
         pacer.sleepUntil(preparation, pacer.now(preparation) + protocol.settleSeconds() * 1000.0);
 
-        checkInvariants(preparation);
+        checkInvariants(adapter, preparation);
         if (!cluster.awaitSteady(preparation)) {
             throw new CampaignStopped("the state is not steady after " + protocol.steadyTimeoutSeconds() + " s");
         }
@@ -201,7 +225,7 @@ public final class Campaign {
         return metrics;
     }
 
-    private void checkInvariants(RunnerClock clock) {
+    private void checkInvariants(DeliveryAdapter adapter, RunnerClock clock) {
         Protocol protocol = loaded.protocol();
         JsonNode pods;
         List<String> differences;
@@ -211,7 +235,9 @@ public final class Campaign {
             pods = cluster.workloadPodsJson(clock);
             differences = new ArrayList<>(InvariantCheck.check(deployment, service, pods, protocol,
                     loaded.scenario().gate()));
-            differences.addAll(infrastructureDown(clock));
+            differences.addAll(loaded.protocol().runScopedInfrastructure()
+                    ? infrastructureOfOneApproach(adapter, clock)
+                    : infrastructureDown(clock));
         } catch (ClusterControl.CommandFailed e) {
             throw new CampaignStopped("the invariants could not be read: " + e.getMessage());
         }
@@ -228,13 +254,103 @@ public final class Campaign {
         }
     }
 
-    private List<String> infrastructureDown(RunnerClock clock) {
+    private Set<ApproachDescriptor.Infrastructure> allInfrastructure() {
         Set<ApproachDescriptor.Infrastructure> entries = new LinkedHashSet<>();
         for (ApproachDescriptor approach : loaded.approaches()) {
             entries.addAll(approach.infrastructure());
         }
+        return entries;
+    }
+
+    private void startAllInfrastructure(RunnerClock clock) {
+        for (ApproachDescriptor.Infrastructure entry : allInfrastructure()) {
+            int replicas;
+            try {
+                replicas = cluster.replicas(entry.namespace(), entry.deployment(), clock);
+            } catch (ClusterControl.CommandFailed e) {
+                throw new CampaignStopped("the replicas of " + name(entry) + " could not be read: " + e.getMessage());
+            }
+            upReplicas.put(entry, Math.max(1, replicas));
+        }
+        for (Map.Entry<ApproachDescriptor.Infrastructure, Integer> up : upReplicas.entrySet()) {
+            scaleAndWait(up.getKey(), up.getValue(), clock);
+        }
+    }
+
+    private void isolate(DeliveryAdapter adapter, RunnerClock clock) {
+        Set<ApproachDescriptor.Infrastructure> own = new LinkedHashSet<>(adapter.infrastructure());
+        for (ApproachDescriptor.Infrastructure entry : upReplicas.keySet()) {
+            if (!own.contains(entry)) {
+                scaleAndWait(entry, 0, clock);
+            }
+        }
+        for (ApproachDescriptor.Infrastructure entry : own) {
+            scaleAndWait(entry, upReplicas.getOrDefault(entry, 1), clock);
+        }
+    }
+
+    private void scaleAndWait(ApproachDescriptor.Infrastructure entry, int replicas, RunnerClock clock) {
+        must("scaling " + name(entry) + " to " + replicas,
+                cluster.scale(entry.namespace(), entry.deployment(), replicas, clock));
+        must("the rollout of " + name(entry) + " at " + replicas,
+                cluster.rolloutStatus(entry.namespace(), entry.deployment(), clock));
+        if (replicas == 0) {
+            try {
+                must("waiting until the pods of " + name(entry) + " are gone",
+                        cluster.waitUntilPodsGone(entry.namespace(), entry.deployment(), clock));
+            } catch (ClusterControl.CommandFailed e) {
+                throw new CampaignStopped("the pods of " + name(entry) + " could not be checked: " + e.getMessage());
+            }
+        }
+    }
+
+    private void restoreAllInfrastructure() {
+        RunnerClock clock = new RunnerClock();
+        List<String> problems = new ArrayList<>();
+        for (Map.Entry<ApproachDescriptor.Infrastructure, Integer> up : upReplicas.entrySet()) {
+            try {
+                scaleAndWait(up.getKey(), up.getValue(), clock);
+            } catch (RuntimeException e) {
+                problems.add(e.getMessage());
+            }
+        }
+        if (problems.isEmpty()) {
+            System.out.println("Infrastructure of every approach is up again");
+        } else {
+            System.out.println("Infrastructure was not restored after the campaign: " + String.join("; ", problems));
+        }
+    }
+
+    private List<String> infrastructureOfOneApproach(DeliveryAdapter adapter, RunnerClock clock) {
+        Set<ApproachDescriptor.Infrastructure> own = new LinkedHashSet<>(adapter.infrastructure());
         List<String> differences = new ArrayList<>();
-        for (ApproachDescriptor.Infrastructure entry : entries) {
+        for (ApproachDescriptor.Infrastructure entry : allInfrastructure()) {
+            JsonNode deployment = cluster.deploymentJson(entry.namespace(), entry.deployment(), clock);
+            int desired = deployment.path("spec").path("replicas").asInt(0);
+            int ready = deployment.path("status").path("readyReplicas").asInt(0);
+            int existing = deployment.path("status").path("replicas").asInt(0);
+            String name = "infrastructure " + name(entry);
+            if (own.contains(entry)) {
+                if (desired < 1) {
+                    differences.add(name + " has " + desired + " desired replicas, at least 1 is required");
+                } else if (ready < desired) {
+                    differences.add(name + " has " + ready + " of " + desired + " desired replicas ready");
+                }
+            } else if (desired != 0 || existing != 0) {
+                differences.add(name + " of another approach has " + desired + " desired and " + existing
+                        + " existing replicas, 0 is required in a run of " + adapter.name());
+            }
+        }
+        return differences;
+    }
+
+    private static String name(ApproachDescriptor.Infrastructure entry) {
+        return entry.namespace() + "/" + entry.deployment();
+    }
+
+    private List<String> infrastructureDown(RunnerClock clock) {
+        List<String> differences = new ArrayList<>();
+        for (ApproachDescriptor.Infrastructure entry : allInfrastructure()) {
             JsonNode deployment = cluster.deploymentJson(entry.namespace(), entry.deployment(), clock);
             int desired = deployment.path("spec").path("replicas").asInt(0);
             int ready = deployment.path("status").path("readyReplicas").asInt(0);

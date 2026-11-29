@@ -453,7 +453,11 @@ protocol version. Way D was added on 2026-11-21 with `protocolVersion` still 1.
 Since 2026-11-28 the full campaigns use `protocol/protocol-v2.json`, which
 includes Way D, see the
 [decision entry](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
-A new approach added now needs `protocol/protocol-v3.json`.
+Since 2026-11-29 every campaign uses `protocol/protocol-v3.json`, which runs each
+Way with only its own tools
+([decision entry](../docs/DECISIONS.md#2026-11-29-protocol-version-3-runs-every-way-with-only-its-own-tools)).
+A new approach added now needs `protocol/protocol-v4.json`, and its `infrastructure`
+list must name every tool it needs, because the runner turns off everything else.
 
 Way D does not follow step 1 to the letter. Its folder `deploy/way-d-gitops/`
 holds the Argo CD Application, and the Deployment and the Service come from a

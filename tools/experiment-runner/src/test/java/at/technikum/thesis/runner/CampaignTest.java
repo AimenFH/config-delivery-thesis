@@ -9,7 +9,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -24,6 +26,8 @@ class CampaignTest {
     private static final String DELETE = "$ kubectl -n thesis delete deployment probe-service --ignore-not-found --wait=true";
     private static final List<String> NAMES = List.of("way-a", "way-b", "way-c", "way-d");
     private static final Set<String> ALL = Set.copyOf(NAMES);
+    private static final Set<String> INFRASTRUCTURE = Set.of("reloader-reloader", "config-watcher", "config-server",
+            "rabbitmq", "argocd-application-controller", "argocd-repo-server", "argocd-redis");
 
     @TempDir
     Path results;
@@ -631,6 +635,166 @@ class CampaignTest {
         assertTrue(world.log.indexOf("load stop") < world.log.indexOf("judge " + run.approach()));
         assertEquals(1, world.log.stream().filter(DELETE::equals).count());
         assertEquals("store " + run.approach(), world.log.get(world.log.size() - 1));
+    }
+
+    @Test
+    void with_run_scope_every_run_turns_off_the_tools_of_the_other_ways_and_starts_its_own_before_the_deployment_is_deleted()
+            throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+
+        assertEquals(0, world.campaign().run());
+
+        assertEquals(4, world.store.records.size());
+        List<Integer> deletes = indexesOf(world, DELETE);
+        for (int run = 0; run < 4; run++) {
+            String approach = world.store.records.get(run).approach();
+            Set<String> own = new HashSet<>(world.adapters.get(approach).infrastructure().stream()
+                    .map(ApproachDescriptor.Infrastructure::deployment).toList());
+            int from = run == 0 ? 0 : deletes.get(run - 1);
+            Map<String, Integer> scaled = lastScales(world.log.subList(from, deletes.get(run)));
+            assertEquals(INFRASTRUCTURE, scaled.keySet(), approach);
+            for (String deployment : INFRASTRUCTURE) {
+                assertEquals(own.contains(deployment) ? 1 : 0, scaled.get(deployment), approach + " " + deployment);
+            }
+        }
+    }
+
+    @Test
+    void with_run_scope_every_tool_waits_for_its_rollout_after_it_is_scaled() throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+
+        assertEquals(0, world.campaign().run());
+
+        for (int i = 0; i < world.log.size(); i++) {
+            String entry = world.log.get(i);
+            if (entry.startsWith("$ kubectl -n platform scale deployment/")) {
+                String deployment = entry.split(" ")[5];
+                assertEquals("$ kubectl -n platform rollout status " + deployment + " --timeout=120s",
+                        world.log.get(i + 1));
+            }
+        }
+    }
+
+    @Test
+    void with_run_scope_a_tool_that_is_turned_off_is_waited_for_until_its_pods_are_deleted() throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+
+        assertEquals(0, world.campaign().run());
+
+        int checked = 0;
+        for (int i = 0; i < world.log.size(); i++) {
+            String entry = world.log.get(i);
+            if (entry.startsWith("$ kubectl -n platform scale deployment/") && entry.endsWith("--replicas=0")) {
+                String deployment = entry.split(" ")[5].substring("deployment/".length());
+                assertEquals("$ kubectl -n platform get deployment " + deployment + " -o json", world.log.get(i + 2));
+                assertEquals("$ kubectl -n platform wait --for=delete pod -l app=" + deployment + " --timeout=120s",
+                        world.log.get(i + 3));
+                checked++;
+            }
+        }
+        assertTrue(checked > 0);
+    }
+
+    @Test
+    void with_run_scope_pods_of_a_turned_off_tool_that_do_not_go_away_stop_the_campaign_before_the_load()
+            throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+        world.kubectl.fails = command -> command.startsWith("kubectl -n platform wait --for=delete pod");
+
+        assertEquals(1, world.campaign().run());
+
+        assertEquals(0, world.store.records.size());
+        assertFalse(world.log.contains(DELETE));
+        assertFalse(world.log.contains("load start"));
+    }
+
+    @Test
+    void with_run_scope_a_tool_of_another_way_that_is_up_at_the_invariant_check_stops_the_campaign_before_the_load()
+            throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+        String first = BlockPlan.draw(NAMES, 1, 4).get(0).get(0);
+        String other = first.equals("way-b") ? "reloader-reloader" : "config-watcher";
+        world.kubectl.onCommand = command -> {
+            if (command.equals("kubectl -n thesis get pods -l app=probe-service -o json")) {
+                world.kubectl.replicas.put("platform/" + other, 1);
+            }
+        };
+
+        assertEquals(1, world.campaign().run());
+
+        assertEquals(0, world.store.records.size());
+        assertFalse(world.log.contains("load start"));
+    }
+
+    @Test
+    void with_run_scope_the_tools_of_every_way_are_up_again_after_the_campaign() throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+
+        assertEquals(0, world.campaign().run());
+
+        int lastStore = world.log.lastIndexOf("store " + world.store.records.get(3).approach());
+        assertEquals(INFRASTRUCTURE, lastScales(world.log.subList(lastStore, world.log.size())).keySet());
+        assertTrue(world.kubectl.replicas.values().stream().allMatch(replicas -> replicas == 1));
+    }
+
+    @Test
+    void with_run_scope_the_tools_of_every_way_are_up_again_after_a_stopped_campaign() throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+        world.adapters.values().forEach(adapter -> adapter.resetExitCode = 1);
+
+        assertEquals(1, world.campaign().run());
+
+        int delete = world.log.indexOf(DELETE);
+        assertEquals(INFRASTRUCTURE, lastScales(world.log.subList(delete, world.log.size())).keySet());
+        assertTrue(world.kubectl.replicas.values().stream().allMatch(replicas -> replicas == 1));
+    }
+
+    @Test
+    void with_run_scope_a_tool_left_at_0_by_an_earlier_campaign_is_started_before_the_fingerprint()
+            throws Exception {
+        Fakes.World world = scoped("s1-valid-change");
+        world.kubectl.replicas.put("platform/rabbitmq", 0);
+
+        assertEquals(0, world.campaign().run());
+
+        int scale = world.log.indexOf("$ kubectl -n platform scale deployment/rabbitmq --replicas=1");
+        int fingerprint = world.log.indexOf("$ kubectl version -o json");
+        assertTrue(scale >= 0 && scale < fingerprint, world.log.toString());
+    }
+
+    @Test
+    void without_run_scope_no_tool_is_scaled_in_s1() throws Exception {
+        Fakes.World world = world("s1-valid-change", 1, 1, 4);
+
+        assertEquals(0, world.campaign().run());
+
+        assertFalse(world.log.stream().anyMatch(entry -> entry.contains(" scale ")));
+    }
+
+    private Fakes.World scoped(String scenario) throws IOException {
+        return new Fakes.World(Fakes.World.loaded("protocol/protocol-v3.json", scenario, 1, 1, 4), results);
+    }
+
+    private static List<Integer> indexesOf(Fakes.World world, String entry) {
+        List<Integer> indexes = new ArrayList<>();
+        for (int i = 0; i < world.log.size(); i++) {
+            if (world.log.get(i).equals(entry)) {
+                indexes.add(i);
+            }
+        }
+        return indexes;
+    }
+
+    private static Map<String, Integer> lastScales(List<String> entries) {
+        Map<String, Integer> scaled = new LinkedHashMap<>();
+        for (String entry : entries) {
+            if (entry.startsWith("$ kubectl -n platform scale deployment/")) {
+                String[] parts = entry.split(" ");
+                scaled.put(parts[5].substring("deployment/".length()),
+                        Integer.parseInt(parts[6].substring("--replicas=".length())));
+            }
+        }
+        return scaled;
     }
 
     private Fakes.World world(String scenario, int validRuns, int maxBlocks, long seed) throws IOException {

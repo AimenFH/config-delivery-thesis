@@ -5,8 +5,9 @@ to the probe service at a constant rate, timestamps every answer on one clock,
 applies configuration changes itself, and saves everything it saw. The probe
 service is the object under study; the runner only observes it.
 
-Status: the runner runs whole campaigns. The smoke campaigns use protocol version 1,
-the full campaigns version 2, frozen on 2026-11-28. A campaign takes one
+Status: the runner runs whole campaigns. Since 2026-11-29 the smoke and the full
+campaigns use protocol version 3, in which each run has only the tools of its own
+approach. A campaign takes one
 scenario, runs every approach in randomized blocks from a fresh deployment, writes
 the raw data of every run and computes the metrics from the raw data. The three
 smoke campaigns ran on 2026-11-15. The full campaigns have not been run. The
@@ -90,7 +91,7 @@ an unknown or missing field stops the runner with the reason.
 
 ```
 campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
-  └─ protocol/protocol-v1.json   every constant, fixed for all approaches (protocol-v2.json for a full campaign)
+  └─ protocol/protocol-v3.json   every constant, fixed for all approaches
        └─ approaches/<name>/approach.json    one per approach: how to deploy, reset, commit, trigger
   └─ scenarios/s1-valid-change.json          timed steps, the same for every approach
 ```
@@ -102,7 +103,7 @@ campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
 ```json
 {
   "name": "s1-smoke",
-  "protocol": "protocol/protocol-v1.json",
+  "protocol": "protocol/protocol-v3.json",
   "scenario": "scenarios/s1-valid-change.json",
   "validRuns": 2,
   "maxBlocks": 2,
@@ -123,16 +124,16 @@ The ten campaign files:
 
 | File | Scenario | Protocol | Valid runs | Blocks at most |
 |---|---|---|---|---|
-| `campaigns/s1-smoke.json` | S1 | 1 | 2 | 2 |
-| `campaigns/s2-smoke.json` | S2 | 1 | 1 | 1 |
-| `campaigns/s3-smoke.json` | S3 | 1 | 1 | 1 |
-| `campaigns/s4-smoke.json` | S4 | 1 | 1 | 1 |
-| `campaigns/s5-smoke.json` | S5 | 1 | 1 | 1 |
-| `campaigns/s1.json` | S1 | 2 | 20 | 25 |
-| `campaigns/s2.json` | S2 | 2 | 10 | 25 |
-| `campaigns/s3.json` | S3 | 2 | 10 | 25 |
-| `campaigns/s4.json` | S4 | 2 | 10 | 25 |
-| `campaigns/s5.json` | S5 | 2 | 10 | 25 |
+| `campaigns/s1-smoke.json` | S1 | 3 | 2 | 2 |
+| `campaigns/s2-smoke.json` | S2 | 3 | 1 | 1 |
+| `campaigns/s3-smoke.json` | S3 | 3 | 1 | 1 |
+| `campaigns/s4-smoke.json` | S4 | 3 | 1 | 1 |
+| `campaigns/s5-smoke.json` | S5 | 3 | 1 | 1 |
+| `campaigns/s1.json` | S1 | 3 | 20 | 25 |
+| `campaigns/s2.json` | S2 | 3 | 10 | 25 |
+| `campaigns/s3.json` | S3 | 3 | 10 | 25 |
+| `campaigns/s4.json` | S4 | 3 | 10 | 25 |
+| `campaigns/s5.json` | S5 | 3 | 10 | 25 |
 
 The files in `campaigns/legacy/` have the format of before 2026-11-15
 (`repetitions`, `ways`, `versionKey` and per-Way durations). The runner no longer
@@ -142,14 +143,16 @@ accepts them. They are kept to read the old results.
 
 `protocol/protocol-v1.json` holds every constant of the experiment. No approach
 and no campaign can override it. `protocol/protocol-v2.json` has the same content
-with `protocolVersion` 2; the full campaigns use it, the smoke campaigns stay on
-version 1. The runner refuses a file named `protocol-v<N>.json` whose
+with `protocolVersion` 2. `protocol/protocol-v3.json` is version 2 plus
+`infrastructureScope` `run`; since 29 November every campaign file, full and
+smoke, uses it ([decision entry](../docs/DECISIONS.md#2026-11-29-protocol-version-3-runs-every-way-with-only-its-own-tools)).
+Versions 1 and 2 stay for reading the old results. The runner refuses a file named `protocol-v<N>.json` whose
 `protocolVersion` is not N. The reasons are in the
 [decision entry](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
 
 | Field | Value | Meaning |
 |---|---|---|
-| `protocolVersion` | 1 (2 in `protocol-v2.json`) | Written into every result file. Must match the number in the file name |
+| `protocolVersion` | 1 (2 and 3 in `protocol-v2.json` and `protocol-v3.json`) | Written into every result file. Must match the number in the file name |
 | `namespace`, `deployment`, `service` | `thesis`, `probe-service`, `probe-service` | The workload |
 | `url` | `http://localhost:30080/probe` | Endpoint the load goes to |
 | `replicas` | 3 | Replicas, one per worker node |
@@ -178,6 +181,7 @@ version 1. The runner refuses a file named `protocol-v<N>.json` whose
 | `approaches` | four paths | The approach descriptors, in the order used for the block draw |
 | `workload` | object | Fixed fields that `InvariantCheck` compares with the live objects |
 | `database` | object | Where the runner empties the request table before every run |
+| `infrastructureScope` | missing (`run` in version 3) | `all` or missing: the tools of every approach run in every run. `run`: in each run only the tools of the approach under test run, the others are at 0 replicas |
 
 The `workload` block: image `probe-service:0.3.0`, container `probe`, requests
 250m and 384Mi, limits 500m and 512Mi, readiness probe on
@@ -312,24 +316,28 @@ ConfigMap stay. Steps by hand are in the [Way D runbook](runbook-way-d.md).
 1. Reads the four kinds of files and checks them.
 2. Draws the order of all blocks from the seed. Every block holds every approach
    once.
-3. Creates `results/raw/<date-time>_<name>/` and writes `campaign.json`,
-   `approaches/<name>.json` and `fingerprint.json`.
+3. Creates `results/raw/<date-time>_<name>/` and writes `campaign.json` and
+   `approaches/<name>.json`. With `infrastructureScope` `run` it then scales every
+   tool Deployment of every approach up to its replica count (at least 1), and
+   writes `fingerprint.json`.
 4. Runs the blocks in order. Before each block it checks whether every approach
    already has its valid runs, and stops if so.
 5. Inside a block, each approach is run once. An INVALID run is repeated at once,
    at most `retriesPerBlock` times, then the block moves on.
 6. Prints the number of valid runs per approach, evaluates the folder and writes
-   `runs.csv` and `summary.csv`.
+   `runs.csv` and `summary.csv`. With `infrastructureScope` `run` it first scales
+   every tool back up and prints `Infrastructure of every approach is up again`,
+   also after a stopped campaign.
 
 One run, with the step numbers of the plan:
 
 | # | Step | On failure |
 |---|---|---|
-| 1 | `release` of every approach that has one (only Way D), delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
+| 1 | `release` of every approach that has one (only Way D). With `infrastructureScope` `run` (protocol version 3): scale the tools of every other approach to 0 and those of this approach up, each with `rollout status`. Then delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
 | 2 | `reset` of the approach, then `sourceCheck` if it has one | Campaign stops on a failed `reset` |
 | 3 | `kubectl apply -f` of every manifest, wait for the rollout, set `CONFIG_GATE_ENABLED`, wait for the rollout again | Campaign stops |
 | 4 | Settle: wait 100 s | |
-| 5 | `InvariantCheck`, all infrastructure Deployments of all approaches up, the same image id as in the first run, steady state | Campaign stops |
+| 5 | `InvariantCheck`, the infrastructure Deployments up (versions 1 and 2: of all approaches; version 3: only of this approach, the others at 0 desired and 0 existing replicas), the same image id as in the first run, steady state | Campaign stops |
 | 6 | Read the pod lists and the infrastructure state, start a new clock, the load and the resource sampler | |
 | 7 | Execute the steps of the scenario, the first one at 90 s | A failed core step stops the campaign. A failed `commit` makes the run INVALID. A failed `trigger` makes it INVALID unless the commit lies between `infraDown` and `infraUp` |
 | 8 | Keep the load until 150 s after the start of the last step | |

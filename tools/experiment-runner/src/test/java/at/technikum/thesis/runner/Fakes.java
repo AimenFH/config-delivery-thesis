@@ -147,7 +147,8 @@ final class Fakes {
                 ObjectNode spec = infra.putObject("spec");
                 int desired = replicas.getOrDefault(namespace + "/" + argv.get(5), 1);
                 spec.put("replicas", desired);
-                infra.putObject("status").put("readyReplicas",
+                spec.putObject("selector").putObject("matchLabels").put("app", argv.get(5));
+                infra.putObject("status").put("replicas", desired).put("readyReplicas",
                         readyReplicas.getOrDefault(namespace + "/" + argv.get(5), desired));
                 ObjectNode container = spec.putObject("template").putObject("spec").putArray("containers")
                         .addObject();
@@ -431,7 +432,12 @@ final class Fakes {
 
         static CampaignConfig.Loaded loaded(String scenario, int validRuns, int maxBlocks, long seed)
                 throws IOException {
-            return new CampaignConfig("test", "protocol/protocol-v1.json", "scenarios/" + scenario + ".json",
+            return loaded("protocol/protocol-v1.json", scenario, validRuns, maxBlocks, seed);
+        }
+
+        static CampaignConfig.Loaded loaded(String protocol, String scenario, int validRuns, int maxBlocks,
+                                            long seed) throws IOException {
+            return new CampaignConfig("test", protocol, "scenarios/" + scenario + ".json",
                     validRuns, maxBlocks, seed).load(Fixtures.ROOT);
         }
 

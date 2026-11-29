@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,6 +108,33 @@ class ProtocolTest {
         assertEquals("probe-service:0.3.0", versionTwo.workload().image());
         assertEquals(new Protocol.Database("data", "postgres-0", "postgres", "thesis", "probe", "probe_request"),
                 versionTwo.database());
+    }
+
+    @Test
+    void protocol_version_three_differs_from_version_two_only_in_the_version_number_and_the_run_scope()
+            throws Exception {
+        Protocol versionThree = Fixtures.protocolV3();
+
+        assertEquals(3, versionThree.protocolVersion());
+        assertEquals(List.of(), versionThree.problems());
+        assertTrue(versionThree.runScopedInfrastructure());
+        assertEquals(Fixtures.protocolWith(tree -> tree.put("protocolVersion", 3)
+                .put("infrastructureScope", "run")), versionThree);
+    }
+
+    @Test
+    void versions_one_and_two_keep_the_infrastructure_of_every_approach_up() throws Exception {
+        assertEquals(null, Fixtures.protocol().infrastructureScope());
+        assertFalse(Fixtures.protocol().runScopedInfrastructure());
+        assertFalse(Fixtures.protocolV2().runScopedInfrastructure());
+        assertFalse(Fixtures.protocolWith(tree -> tree.put("infrastructureScope", "all")).runScopedInfrastructure());
+    }
+
+    @Test
+    void rejects_an_infrastructure_scope_other_than_all_or_run() throws Exception {
+        Protocol protocol = Fixtures.protocolWith(tree -> tree.put("infrastructureScope", "block"));
+
+        assertEquals(List.of("infrastructureScope must be all or run"), protocol.problems());
     }
 
     @Test

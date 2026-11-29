@@ -55,6 +55,21 @@ public final class ClusterControl {
         return kubectl(clock, protocol.namespace(), "wait", "--for=delete", "pod", "-l", selector(), timeout());
     }
 
+    public ChangeTrigger.Result waitUntilPodsGone(String namespace, String deployment, RunnerClock clock) {
+        JsonNode labels = deploymentJson(namespace, deployment, clock).path("spec").path("selector")
+                .path("matchLabels");
+        if (!labels.isObject() || labels.isEmpty()) {
+            throw new CommandFailed("kubectl -n " + namespace + " get deployment " + deployment, 0,
+                    "deployment " + deployment + " has no matchLabels");
+        }
+        Map<String, String> sorted = new TreeMap<>();
+        labels.properties().forEach(label -> sorted.put(label.getKey(), label.getValue().asText()));
+        String selector = sorted.entrySet().stream()
+                .map(label -> label.getKey() + "=" + label.getValue())
+                .collect(Collectors.joining(","));
+        return kubectl(clock, namespace, "wait", "--for=delete", "pod", "-l", selector, timeout());
+    }
+
     public ChangeTrigger.Result emptyTable(RunnerClock clock) {
         Protocol.Database database = protocol.database();
         List<String> argv = List.of("kubectl", "-n", database.namespace(), "exec", database.pod(),

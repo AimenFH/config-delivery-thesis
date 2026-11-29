@@ -45,8 +45,12 @@ public record Protocol(
         long bootstrapSeed,
         List<String> approaches,
         Workload workload,
-        Database database
+        Database database,
+        String infrastructureScope
 ) {
+
+    public static final String SCOPE_ALL = "all";
+    public static final String SCOPE_RUN = "run";
 
     private static final Pattern FILE_VERSION = Pattern.compile("protocol-v(\\d+)\\.json");
 
@@ -132,6 +136,10 @@ public record Protocol(
         return protocol;
     }
 
+    public boolean runScopedInfrastructure() {
+        return SCOPE_RUN.equals(infrastructureScope);
+    }
+
     public URI uri() {
         return URI.create(url);
     }
@@ -189,6 +197,10 @@ public record Protocol(
             problems.add("database is missing");
         } else {
             problems.addAll(database.problems());
+        }
+        if (infrastructureScope != null && !SCOPE_ALL.equals(infrastructureScope)
+                && !SCOPE_RUN.equals(infrastructureScope)) {
+            problems.add("infrastructureScope must be " + SCOPE_ALL + " or " + SCOPE_RUN);
         }
         return problems;
     }

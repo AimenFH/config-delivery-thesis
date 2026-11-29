@@ -1769,6 +1769,62 @@ campaigns S4 and S5 had ended, on 29 November, together with a rebuild of the ja
 run again in full. The runs of S1, S2, S4 and S5 are not affected, because Argo CD
 synced inside their Way D runs.
 
+## 2026-11-29: Protocol version 3 runs every Way with only its own tools
+
+**Problem.** Up to protocol version 2 the tools of all four Ways run during every
+run: Reloader, the Configuration Watcher, Config Server, RabbitMQ and the three
+parts of Argo CD. A run of Way A therefore had Argo CD, RabbitMQ and the others
+in the cluster, and one of them could act on `thesis/probe-service`. That happened
+once: in the S3 smoke campaign of 28 November a late Argo CD sync replaced the
+Way B Deployment (see the entry of 2026-11-28 on the `release` step). The tools of
+the other Ways also use CPU and memory on the same nodes during every run. In a
+real system a team picks one Way and the tools of the others are not installed.
+
+**Rejected.**
+- One namespace per Way. It keeps the Ways from touching each other's Deployment,
+  but the tools still run. A late Argo CD sync would then roll out in its own
+  namespace while another Way is being measured on the same nodes.
+- Running all scenarios of one Way first, then the next Way. It avoids starting
+  and stopping tools per run, but the Way would then be tied to the time of day:
+  heat, other programs on the laptop and a growing Loki fill up over the 31 hours
+  would fall on one Way. The random block order exists to spread exactly that over
+  all Ways.
+- Uninstalling and installing the tools per run. Scaling to 0 removes every pod
+  and so every effect on the cluster, keeps the Deployments for the fingerprint
+  and is much faster than a Helm install.
+
+**Chosen.** The protocol file gets the optional field `infrastructureScope`. It is
+`all` or missing in versions 1 and 2, which keeps their behaviour, and `run` in
+the new `protocol/protocol-v3.json`, which is otherwise equal to version 2. With
+`run` the campaign does three things:
+
+1. At the start it reads the replica count of every tool Deployment of every
+   approach, keeps it (at least 1) and scales every tool up to it, before the
+   fingerprint. A tool left at 0 by a stopped campaign is started again.
+2. In every run, after the `release` step and before the Deployment of the
+   service is deleted, it scales the tools of every other approach to 0 and
+   those of the approach under test to their kept count, each followed by
+   `kubectl rollout status`. The settle time of 100 s follows as before.
+3. The invariant check before the load requires the tools of the approach under
+   test to be up and ready, and every tool of another approach at 0 desired and
+   0 existing replicas. Otherwise the campaign stops.
+
+After the last run, and also after a stopped campaign, every tool is scaled back
+to its kept count, so the Ways can be used by hand. The `release` step of Way D
+stays. It deletes the Application before Argo CD is started again for a Way D run,
+so no old pending sync can start. All campaign files, full and smoke, point to
+version 3. The results of the old smoke campaigns keep their own copy of the
+protocol in `campaign.json`.
+
+**Cost.** Every run starts with up to seven `kubectl scale` and `rollout status`
+calls, outside the measured window. Starting Config Server, RabbitMQ or Argo CD
+takes up to about a minute, so a campaign gets longer by up to a minute per run.
+The tools of a Way are freshly started at the beginning of each of its runs; the
+settle time of 100 s lies between the start and the first change. The results of
+version 3 are not directly comparable with the smoke results of versions 1 and 2,
+so all five smoke campaigns are run again. The protocol schema has one field more
+and the runner 10 more tests (569).
+
 ---
 
 <!-- Template for new entries:

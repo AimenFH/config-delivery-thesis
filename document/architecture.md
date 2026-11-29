@@ -199,8 +199,8 @@ that is not on disk.
                        not measured                        measured on the runner clock
  _______________________________________________________   _____________________________________________________
 |           |       |       |        |        |         | |          |            |                             |
-| delete    | empty | reset | deploy | settle | checks, | | warm-up  | baseline B | observation H               |
-| pods gone | table |       |        | 100 s  | steady  | | 30 s     | 60 s       | 150 s                       |
+| tools,    | empty | reset | deploy | settle | checks, | | warm-up  | baseline B | observation H               |
+| delete    | table |       |        | 100 s  | steady  | | 30 s     | 60 s       | 150 s                       |
 |___________|_______|_______|________|________|_________| |__________|____________|_____________________________|
                                                           0          30 s         t_cs  T0                      t_cs + 150 s
                                                                                   |     |
@@ -211,7 +211,10 @@ that is not on disk.
 ```
 
 This is S1. Every run starts from a deleted Deployment and a source reset to v1,
-so no approach carries state from the run before. The source is reset before the
+so no approach carries state from the run before. Since protocol version 3 the
+runner first turns off the tools of the other three Ways (scaled to 0 replicas)
+and starts the tools of the Way under test, so each run has only what its Way
+needs, as in a system where a team picked that Way. The source is reset before the
 workload is deployed, so no trigger fires on a fresh Deployment. Between the
 deletion and the reset the runner empties the table `probe_request`, so every
 run starts with the same table size. The checks before the load are the
@@ -429,6 +432,7 @@ Each decision is recorded in full, with rejected alternatives, in
 | `T0` is the end of the commit, the trigger counts as delivery | The one moment every approach has; no approach gets its trigger for free |
 | Fixed phase lengths in one protocol file | Failed requests and latency are counted over windows of the same length |
 | Randomized blocks | Drift of the machine over a night is not confounded with the approach |
+| Only the tools of the Way under test run (protocol version 3) | No tool of another Way can act on the workload or load the nodes, as in a real system where the other Ways are not installed |
 | A run is INVALID only when the instrument failed | Bad behaviour of an approach is a result and stays in the data |
 | Scenarios as files executed by the core | An approach cannot shape its own test |
 | Readiness gate in probe-service behind `CONFIG_GATE_ENABLED` | An invalid configuration gets an effect that is the same for every approach |
