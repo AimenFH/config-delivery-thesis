@@ -73,6 +73,7 @@ final class Overhead {
 
     private static boolean belongsTo(ResourceSample sample, String namespace, String deployment) {
         return namespace.equals(sample.namespace())
-                && sample.pod() != null && sample.pod().startsWith(deployment + "-");
+                && sample.pod() != null && sample.pod().startsWith(deployment + "-")
+                && sample.pod().substring(deployment.length() + 1).split("-", -1).length <= 2;
     }
 }

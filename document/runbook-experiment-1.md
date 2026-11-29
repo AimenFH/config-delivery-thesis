@@ -149,13 +149,29 @@ into `postgres-0`. If that step fails, the campaign stops. On a new cluster the 
 does not exist yet before the first run, and the step skips it. The reason is in
 [DECISIONS.md](../docs/DECISIONS.md#2026-11-28-the-runner-empties-the-probe_request-table-before-every-run).
 
-### 4. The `platform` Deployments are up
+### 4. The `platform` Deployments are there
+
+The two hardened tools must exist in every campaign of protocol version 4, also
+in S1 and S4, because the runner holds them at 0 in every run. Their manifests
+have `replicas: 0`, so applying them starts nothing:
+
+```bash
+kubectl apply -f deploy/reloader/reloader-hardened.yaml -f deploy/platform/watcher-hardened.yaml
+```
+
+Expected result on a cluster that has them already:
+
+```
+deployment.apps/reloader-hardened unchanged
+deployment.apps/config-watcher-hardened unchanged
+```
 
 ```bash
 kubectl -n platform get deployments
 ```
 
-Expected result: seven Deployments, each with `1/1` ready:
+Expected result: nine Deployments, seven with `1/1` ready and the two hardened
+tools at `0/0`:
 
 ```
 NAME                            READY   UP-TO-DATE   AVAILABLE
@@ -164,12 +180,16 @@ argocd-redis                    1/1     1            1
 argocd-repo-server              1/1     1            1
 config-server                   1/1     1            1
 config-watcher                  1/1     1            1
+config-watcher-hardened         0/0     0            0
 rabbitmq                        1/1     1            1
+reloader-hardened               0/0     0            0
 reloader-reloader               1/1     1            1
 ```
 
-All seven must be up for every campaign, also when you think only one approach
-matters. The runner checks them before every run.
+The runner reads all nine before every run, also when you think only one
+approach matters. At the start of a campaign it starts the seven default tools
+and keeps the two hardened ones at 0; before each run it starts only the tools
+of the approach under test.
 
 ### 5. The configuration repository is clean
 
@@ -235,6 +255,10 @@ caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar 
 
 ```bash
 caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s5-smoke.json
+```
+
+```bash
+caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s1-hardened-control-smoke.json
 ```
 
 Run them one after the other, never two at once. `caffeinate` keeps macOS awake.
@@ -328,8 +352,9 @@ echo $?
 
 ## Run a full campaign
 
-The full campaigns have not been run. Do not start them before the open points
-of [journal entry 06](journal/06-experiment-protocol.md#open-points) are decided.
+The full campaigns have not been run. They come after the smoke campaigns on
+protocol version 4 and the pilot on the work laptop, see
+[journal entry 15](journal/15-final-plan-and-design-review.md#the-plan).
 
 ```bash
 caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s1.json
@@ -343,25 +368,41 @@ caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar 
 caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s3.json
 ```
 
-| Campaign | Valid runs per approach | Blocks at most | Time planned |
-|---|---|---|---|
-| `s1` | 20 | 25 | about 8.9 hours for 20 blocks |
-| `s2` | 10 | 25 | about 5.8 hours for 10 blocks |
-| `s3` | 10 | 25 | about 5.8 hours for 10 blocks |
+```bash
+caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s4.json
+```
 
-The times are the run times of the plan (6.7 minutes per S1 run, 8.7 minutes per
-S2 or S3 run) for four approaches, and grow with every repeated run. With three
-approaches the plan had 6.7 and 4.3 hours. The plan asks for 3 pilot blocks per
-scenario before each campaign. They are not part of the results.
+```bash
+caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s5.json
+```
 
-The output has the same form as that of a smoke campaign. The full campaigns use
-the same seed as the smoke campaigns, so their first blocks have the same order:
-block 1 is `[way-d, way-b, way-a, way-c]`, block 2 is `[way-d, way-c, way-b, way-a]`.
-With three approaches they were `[way-a, way-b, way-c]` and `[way-b, way-a, way-c]`.
+```bash
+caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s1-hardened-control.json
+```
 
-The campaign ends before the last block when every approach has reached its valid
-runs. Every block that is started runs all four approaches, so an approach can
-end with more valid runs than asked.
+| Campaign | Approaches that run | Valid runs per approach | Blocks at most | Time planned |
+|---|---|---|---|---|
+| `s1` | the four default Ways | 20 | 25 | about 8.9 hours |
+| `s2` | the four default Ways, `way-b-hardened` | 10 | 25 | about 7.3 hours |
+| `s3` | the four default Ways, `way-a-hardened`, `way-c-hardened` | 10 | 25 | about 13 hours |
+| `s4` | the four default Ways | 10 | 25 | about 4.5 hours |
+| `s5` | the four default Ways, `way-b-hardened` | 10 | 25 | about 7.3 hours |
+| `s1-hardened-control` | the three hardened variants | 5 | 25 | about 1.7 hours |
+
+The times use 6.7 minutes per S1 run, 8.7 minutes per S2 or S5 run, and for S3
+8.7 minutes plus the 4.5 minutes of the longer observation of protocol version
+4, about 13 minutes. They grow with every repeated run, about 43 hours in
+total. The plan asks for 3 pilot blocks per scenario before each campaign. They
+are not part of the results.
+
+The full campaigns use the same seed as the smoke campaigns, so their first
+blocks have the same order. In S1 and S4, with the same four names, that order
+is the one of the smoke campaigns of 28 November; in S2, S3 and S5 the run set
+has more names, so the order differs.
+
+The campaign ends before the last block when every approach of the run set has
+reached its valid runs. Every block that is started runs all approaches of the
+run set, so an approach can end with more valid runs than asked.
 
 ## After a campaign
 
@@ -428,15 +469,22 @@ No class in `tools/experiment-runner/` changes in these steps.
    `probe-service:0.3.0`, container name `probe`, requests and limits, readiness
    probe, topology spread constraint, and the Service. Do not set
    `CONFIG_GATE_ENABLED` in the manifest, the runner sets it.
-2. Install the delivery components of the approach in `platform`. They stay
-   running for every run of every approach.
+2. Install the delivery components of the approach in `platform`. Since protocol
+   version 3 the runner starts them only for the runs of this approach and holds
+   them at 0 in every other run. Give each one its own Deployment name and pod
+   label: the runner waits for deleted pods by the selector of the Deployment.
+   For a variant of an existing approach, such as the hardened ones, set
+   `variantOf` in its descriptor and `replicas: 0` in the manifest of a tool
+   that only the variant uses.
 3. Create `approaches/<name>/approach.json`. `reset` must contain
    `{initialVersion}` and `{initialTimeoutMs}`, `commit` must contain `{version}`
    and `{timeoutMs}` and write both values in one atomic change. Name every
    delivery component under `infrastructure`. Fill `declared`. The fields are
    described in [runner.md](runner.md#approach-descriptor).
 4. Add the path of the descriptor to `approaches` in the protocol file. The runner
-   takes the list of approaches from there.
+   takes the full set of approaches from there. Then add its name to the
+   `approaches` list of every campaign file in which it should run; a campaign
+   file without that list runs every approach of the protocol.
 5. Add a `docs/DECISIONS.md` entry for the configuration of the approach and the
    result of the tuning rule (the fastest setting that gave no stale replica and no
    failed request in pilot runs).

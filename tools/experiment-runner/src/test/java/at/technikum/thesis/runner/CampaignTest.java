@@ -248,7 +248,8 @@ class CampaignTest {
         Fingerprint fingerprint = Fixtures.JSON.readValue(campaignDirectory().resolve("fingerprint.json").toFile(),
                 Fingerprint.class);
         assertEquals(new Fingerprint(null, null, null, null, null, fingerprint.workloadImages(),
-                fingerprint.infrastructureImages(), null, null, null, null, null), fingerprint);
+                fingerprint.infrastructureImages(), null, null, null, null, null, fingerprint.infrastructureSettings()),
+                fingerprint);
     }
 
     @Test
@@ -780,6 +781,65 @@ class CampaignTest {
         assertEquals(0, world.campaign().run());
 
         assertFalse(world.log.stream().anyMatch(entry -> entry.contains(" scale ")));
+    }
+
+    @Test
+    void only_the_approaches_of_the_run_set_are_measured() throws Exception {
+        Fakes.World world = withHardenedWayA("s1-valid-change", List.of("way-a-hardened", "way-b"));
+
+        assertEquals(0, world.campaign().run());
+
+        assertEquals(Set.of("way-a-hardened", "way-b"),
+                new HashSet<>(world.store.records.stream().map(RunRecord::approach).toList()));
+        assertEquals(2, world.store.records.size());
+    }
+
+    @Test
+    void at_the_start_a_tool_that_only_a_variant_uses_is_held_at_0_and_every_other_tool_is_up() throws Exception {
+        Fakes.World world = withHardenedWayA("s1-valid-change", List.of("way-b"));
+
+        assertEquals(0, world.campaign().run());
+
+        Map<String, Integer> start = lastScales(world.log.subList(0, world.log.indexOf("way-d release")));
+        assertEquals(0, start.get("reloader-hardened"));
+        assertEquals(1, start.get("reloader-reloader"));
+        assertEquals(1, start.get("config-watcher"));
+    }
+
+    @Test
+    void after_the_campaign_a_tool_that_only_a_variant_uses_stays_at_0_and_the_default_tools_are_up()
+            throws Exception {
+        Fakes.World world = withHardenedWayA("s1-valid-change", List.of("way-a-hardened"));
+
+        assertEquals(0, world.campaign().run());
+
+        assertEquals(0, world.kubectl.replicas.get("platform/reloader-hardened"));
+        assertEquals(1, world.kubectl.replicas.get("platform/reloader-reloader"));
+        assertEquals(1, world.kubectl.replicas.get("platform/argocd-application-controller"));
+    }
+
+    @Test
+    void in_a_run_of_the_variant_only_its_own_tool_is_up() throws Exception {
+        Fakes.World world = withHardenedWayA("s1-valid-change", List.of("way-a-hardened"));
+
+        assertEquals(0, world.campaign().run());
+
+        Map<String, Integer> run = lastScales(world.log.subList(0, world.log.indexOf("load start")));
+        assertEquals(1, run.get("reloader-hardened"));
+        assertEquals(0, run.get("reloader-reloader"));
+    }
+
+    private Fakes.World withHardenedWayA(String scenario, List<String> runs) throws IOException {
+        CampaignConfig.Loaded base = Fakes.World.loaded("protocol/protocol-v4.json", scenario, 1, 1, 4);
+        ApproachDescriptor wayA = base.approaches().get(0);
+        ApproachDescriptor hardened = new ApproachDescriptor("way-a-hardened", "Way A hardened", wayA.manifests(),
+                wayA.reset(), wayA.commit(), wayA.trigger(), wayA.sourceCheck(), wayA.release(),
+                List.of(new ApproachDescriptor.Infrastructure("platform", "reloader-hardened")), wayA.declared(),
+                null, "way-a");
+        List<ApproachDescriptor> all = new ArrayList<>(base.approaches());
+        all.add(hardened);
+        return new Fakes.World(new CampaignConfig.Loaded(base.config(), base.protocol(), base.scenario(), all, runs),
+                results);
     }
 
     private Fakes.World scoped(String scenario) throws IOException {

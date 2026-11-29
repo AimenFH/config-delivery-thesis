@@ -183,8 +183,11 @@ class FingerprintTest {
     void all_fields_are_null_when_every_command_fails() throws Exception {
         outputs.clear();
 
-        assertEquals(new Fingerprint(null, null, null, null, null, null, null, null, null, null, null, null),
-                collect());
+        Fingerprint fingerprint = collect();
+
+        assertEquals(new Fingerprint(null, null, null, null, null, null, null, null, null, null, null, null,
+                fingerprint.infrastructureSettings()), fingerprint);
+        assertTrue(fingerprint.infrastructureSettings().stream().allMatch(t -> t.args() == null && t.env() == null));
     }
 
     @Test
@@ -214,7 +217,7 @@ class FingerprintTest {
         collect().write(file);
 
         JsonNode tree = Fixtures.JSON.readTree(file.toFile());
-        assertEquals(12, tree.size());
+        assertEquals(13, tree.size());
         assertEquals("ecb21b3aa0c4f1d2b3a4c5d6e7f8091a2b3c4d5e", tree.path("gitCommit").asText());
         assertEquals(false, tree.path("gitDirty").asBoolean(true));
         assertEquals("v1.36.1", tree.path("kubernetesClientVersion").asText());
@@ -226,6 +229,30 @@ class FingerprintTest {
         assertTrue(tree.path("dockerCpus").isNull());
         assertTrue(tree.path("dockerMemoryBytes").isNull());
         assertEquals(collect(), Fixtures.JSON.readValue(file.toFile(), Fingerprint.class));
+    }
+
+    @Test
+    void the_args_and_the_literal_env_of_every_tool_deployment_are_recorded() throws Exception {
+        outputs.put("kubectl -n platform get deployment reloader-reloader -o json", "{\"spec\":{\"template\":{\"spec\":"
+                + "{\"containers\":[{\"name\":\"reloader\",\"args\":[\"--reload-on-create=true\",\"--sync-after-restart=true\"],"
+                + "\"env\":[{\"name\":\"RELOADER_DEPLOYMENT_NAME\",\"value\":\"reloader-hardened\"},"
+                + "{\"name\":\"GOMAXPROCS\",\"valueFrom\":{\"resourceFieldRef\":{\"resource\":\"limits.cpu\"}}}]}]}}}}");
+
+        Fingerprint fingerprint = collect();
+
+        assertEquals(new Fingerprint.ToolSettings("platform", "reloader-reloader",
+                        List.of("--reload-on-create=true", "--sync-after-restart=true"),
+                        Map.of("RELOADER_DEPLOYMENT_NAME", "reloader-hardened")),
+                fingerprint.infrastructureSettings().get(0));
+    }
+
+    @Test
+    void a_tool_deployment_that_cannot_be_read_is_recorded_without_settings() throws Exception {
+        Fingerprint fingerprint = collect();
+
+        assertEquals(new Fingerprint.ToolSettings("platform", "reloader-reloader", null, null),
+                fingerprint.infrastructureSettings().get(0));
+        assertEquals(7, fingerprint.infrastructureSettings().size());
     }
 
     private Fingerprint collect() throws Exception {

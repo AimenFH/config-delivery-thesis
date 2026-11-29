@@ -60,6 +60,20 @@ class OverheadTest {
     }
 
     @Test
+    void a_pod_of_a_deployment_whose_name_extends_the_tool_name_is_not_counted_for_that_tool() {
+        List<ResourceSample> samples = List.of(
+                sample(40_000, "platform", "config-watcher-5b57946567-dwdxs", 1.0, 10),
+                sample(140_000, "platform", "config-watcher-5b57946567-dwdxs", 2.0, 10),
+                sample(40_000, "platform", "config-watcher-hardened-7c9d8f6b5-qwert", 1.0, 30),
+                sample(140_000, "platform", "config-watcher-hardened-7c9d8f6b5-qwert", 4.0, 30));
+
+        ResourceUsage.Usage usage = Overhead.workload(samples, B_AND_H, "platform", "config-watcher");
+
+        assertEquals(10, usage.cpuMillicores(), 1e-9);
+        assertEquals(10, usage.memoryMiB());
+    }
+
+    @Test
     void o4_counts_pods_answering_in_the_last_second_of_H_that_did_not_answer_in_B() {
         Interval b = new Interval(30_000, 90_000);
         Interval h = new Interval(90_000, 240_000);

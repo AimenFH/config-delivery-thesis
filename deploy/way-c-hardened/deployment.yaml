@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: probe-service
+  namespace: thesis
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: probe-service}
+  template:
+    metadata:
+      labels: {app: probe-service}
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          matchLabelKeys: [pod-template-hash]
+          labelSelector:
+            matchLabels: { app: probe-service }
+      containers:
+        - name: probe
+          image: probe-service:0.3.0
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - name: SPRING_CONFIG_IMPORT
+              value: "configserver:http://config-server.platform.svc:8888"
+            - name: CONFIG_CLIENT_ENABLED
+              value: "true"
+            - name: BUS_ENABLED
+              value: "true"
+            - name: SPRING_CLOUD_CONFIG_FAILFAST
+              value: "true"
+            - name: SPRING_CLOUD_CONFIG_RETRY_ENABLED
+              value: "true"
+            - name: SPRING_CLOUD_CONFIG_RETRY_MAXATTEMPTS
+              value: "100"
+            - name: DB_URL
+              value: jdbc:postgresql://postgres.data.svc:5432/probe
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: probe-db, key: username}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: probe-db, key: password}}
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8080}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: "250m", memory: "384Mi"}
+            limits:   {cpu: "500m", memory: "512Mi"}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: probe-service
+  namespace: thesis
+spec:
+  type: NodePort
+  selector: { app: probe-service }
+  ports: [ { port: 80, targetPort: 8080, nodePort: 30080 } ]

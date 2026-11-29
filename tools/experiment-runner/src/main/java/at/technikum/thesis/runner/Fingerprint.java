@@ -6,8 +6,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public record Fingerprint(
@@ -22,10 +24,14 @@ public record Fingerprint(
         String os,
         String machine,
         Integer dockerCpus,
-        Long dockerMemoryBytes
+        Long dockerMemoryBytes,
+        List<ToolSettings> infrastructureSettings
 ) {
 
     public record Image(String namespace, String pod, String container, String image, String imageId) {
+    }
+
+    public record ToolSettings(String namespace, String deployment, List<String> args, Map<String, String> env) {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -65,7 +71,35 @@ public record Fingerprint(
                 output(commands, clock, "uname", "-sr"),
                 output(commands, clock, "uname", "-m"),
                 dockerCpus == null ? null : dockerCpus.intValue(),
-                number(docker, 1));
+                number(docker, 1),
+                settings(approaches, commands, clock));
+    }
+
+    private static List<ToolSettings> settings(List<ApproachDescriptor> approaches, CommandRunner commands,
+                                               RunnerClock clock) {
+        Set<ApproachDescriptor.Infrastructure> entries = new LinkedHashSet<>();
+        approaches.forEach(approach -> entries.addAll(approach.infrastructure()));
+        List<ToolSettings> settings = new ArrayList<>();
+        for (ApproachDescriptor.Infrastructure entry : entries) {
+            JsonNode deployment = json(commands, clock, "kubectl", "-n", entry.namespace(), "get", "deployment",
+                    entry.deployment(), "-o", "json");
+            JsonNode container = deployment == null ? null
+                    : deployment.path("spec").path("template").path("spec").path("containers").path(0);
+            if (container == null || container.isMissingNode()) {
+                settings.add(new ToolSettings(entry.namespace(), entry.deployment(), null, null));
+                continue;
+            }
+            List<String> args = new ArrayList<>();
+            container.path("args").forEach(arg -> args.add(arg.asText()));
+            Map<String, String> env = new LinkedHashMap<>();
+            for (JsonNode variable : container.path("env")) {
+                if (variable.has("value")) {
+                    env.put(variable.path("name").asText(), variable.path("value").asText());
+                }
+            }
+            settings.add(new ToolSettings(entry.namespace(), entry.deployment(), args, env));
+        }
+        return settings;
     }
 
     public void write(Path file) throws IOException {

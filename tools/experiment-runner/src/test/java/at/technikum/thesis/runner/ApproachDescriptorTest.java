@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -139,12 +140,53 @@ class ApproachDescriptorTest {
     }
 
     @Test
+    void the_hardened_ways_a_and_b_are_their_default_with_only_their_own_tool() throws Exception {
+        for (String[] pair : List.of(new String[]{"way-a", "reloader-hardened"},
+                new String[]{"way-b", "config-watcher-hardened"})) {
+            ApproachDescriptor base = descriptor(pair[0]);
+            ApproachDescriptor hardened = descriptor(pair[0] + "-hardened");
+
+            assertEquals(pair[0], hardened.variantOf());
+            assertEquals(List.of(new ApproachDescriptor.Infrastructure("platform", pair[1])), hardened.infrastructure());
+            assertEquals(List.of(base.manifests(), base.reset(), base.commit(), base.declared()),
+                    List.of(hardened.manifests(), hardened.reset(), hardened.commit(), hardened.declared()));
+            assertNull(hardened.trigger());
+            assertNull(hardened.readyCheck());
+        }
+    }
+
+    @Test
+    void the_hardened_way_c_has_its_own_manifests_and_the_tools_trigger_and_ready_check_of_way_c() throws Exception {
+        ApproachDescriptor base = descriptor("way-c");
+        ApproachDescriptor hardened = descriptor("way-c-hardened");
+
+        assertEquals("way-c", hardened.variantOf());
+        assertEquals(List.of("deploy/way-c-hardened"), hardened.manifests());
+        assertTrue(Files.isDirectory(Fixtures.ROOT.resolve("deploy/way-c-hardened")));
+        assertEquals(List.of(base.infrastructure(), base.reset(), base.commit(), base.trigger(), base.sourceCheck(),
+                        base.readyCheck()),
+                List.of(hardened.infrastructure(), hardened.reset(), hardened.commit(), hardened.trigger(),
+                        hardened.sourceCheck(), hardened.readyCheck()));
+    }
+
+    @Test
+    void the_default_ways_are_no_variants() throws Exception {
+        for (String name : List.of("way-a", "way-b", "way-c", "way-d")) {
+            assertNull(descriptor(name).variantOf(), name);
+        }
+    }
+
+    private static ApproachDescriptor descriptor(String name) throws Exception {
+        return ApproachDescriptor.read(Fixtures.ROOT.resolve("approaches/" + name + "/approach.json"));
+    }
+
+    @Test
     void theSchemaHasNoPlaceForTimingRateReplicasOrValidity() {
         Set<String> fields = Arrays.stream(ApproachDescriptor.class.getRecordComponents())
                 .map(RecordComponent::getName).collect(Collectors.toSet());
 
         assertEquals(Set.of("name", "title", "manifests", "reset", "commit", "trigger", "sourceCheck",
-                "release", "infrastructure", "declared", "readyCheck"), fields);
+                "release", "infrastructure", "declared", "readyCheck", "variantOf"), fields);
     }
 
     @Test

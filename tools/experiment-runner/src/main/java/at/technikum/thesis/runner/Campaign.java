@@ -69,7 +69,7 @@ public final class Campaign {
 
     public int run() throws Exception {
         CampaignConfig config = loaded.config();
-        List<String> names = loaded.approaches().stream().map(ApproachDescriptor::name).toList();
+        List<String> names = loaded.runs();
         List<List<String>> blocks = BlockPlan.draw(names, config.maxBlocks(), config.seed());
         String campaignId = LocalDateTime.now().format(STAMP) + "_" + config.name();
         Path directory = results.resolve(campaignId);
@@ -273,9 +273,20 @@ public final class Campaign {
             }
             upReplicas.put(entry, Math.max(1, replicas));
         }
+        Set<ApproachDescriptor.Infrastructure> onlyVariants = onlyOfVariants();
         for (Map.Entry<ApproachDescriptor.Infrastructure, Integer> up : upReplicas.entrySet()) {
-            scaleAndWait(up.getKey(), up.getValue(), clock);
+            scaleAndWait(up.getKey(), onlyVariants.contains(up.getKey()) ? 0 : up.getValue(), clock);
         }
+    }
+
+    private Set<ApproachDescriptor.Infrastructure> onlyOfVariants() {
+        Set<ApproachDescriptor.Infrastructure> ofVariants = new LinkedHashSet<>();
+        Set<ApproachDescriptor.Infrastructure> ofDefaults = new LinkedHashSet<>();
+        for (ApproachDescriptor approach : loaded.approaches()) {
+            (approach.variantOf() == null ? ofDefaults : ofVariants).addAll(approach.infrastructure());
+        }
+        ofVariants.removeAll(ofDefaults);
+        return ofVariants;
     }
 
     private void isolate(DeliveryAdapter adapter, RunnerClock clock) {
@@ -308,15 +319,16 @@ public final class Campaign {
     private void restoreAllInfrastructure() {
         RunnerClock clock = new RunnerClock();
         List<String> problems = new ArrayList<>();
+        Set<ApproachDescriptor.Infrastructure> onlyVariants = onlyOfVariants();
         for (Map.Entry<ApproachDescriptor.Infrastructure, Integer> up : upReplicas.entrySet()) {
             try {
-                scaleAndWait(up.getKey(), up.getValue(), clock);
+                scaleAndWait(up.getKey(), onlyVariants.contains(up.getKey()) ? 0 : up.getValue(), clock);
             } catch (RuntimeException e) {
                 problems.add(e.getMessage());
             }
         }
         if (problems.isEmpty()) {
-            System.out.println("Infrastructure of every approach is up again");
+            System.out.println("Infrastructure of the default approaches is up again, tools used only by variants are at 0");
         } else {
             System.out.println("Infrastructure was not restored after the campaign: " + String.join("; ", problems));
         }

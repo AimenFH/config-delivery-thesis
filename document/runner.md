@@ -6,11 +6,13 @@ applies configuration changes itself, and saves everything it saw. The probe
 service is the object under study; the runner only observes it.
 
 Status: the runner runs whole campaigns. Since 2026-11-29 the smoke and the full
-campaigns use protocol version 3, in which each run has only the tools of its own
-approach. A campaign takes one
-scenario, runs every approach in randomized blocks from a fresh deployment, writes
-the raw data of every run and computes the metrics from the raw data. The three
-smoke campaigns ran on 2026-11-15. The full campaigns have not been run. The
+campaigns use protocol version 4: each run has only the tools of its own
+approach, S3 is observed until 420 s after `infraUp`, a trigger that failed in
+the outage is repeated, and the hardened variants of Ways A, B and C run where
+their setting acts. A campaign takes one scenario, runs its approaches in
+randomized blocks from a fresh deployment, writes the raw data of every run and
+computes the metrics from the raw data. No campaign has run on version 4 yet,
+and the full campaigns have not been run. The
 specification is [docs/experiment-plan.md](../docs/experiment-plan.md), the
 procedures are in the [experiment runbook](runbook-experiment-1.md), and every
 class is explained in the [code walkthrough](code-walkthrough.md).
@@ -91,7 +93,7 @@ an unknown or missing field stops the runner with the reason.
 
 ```
 campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
-  └─ protocol/protocol-v3.json   every constant, fixed for all approaches
+  └─ protocol/protocol-v4.json   every constant, fixed for all approaches
        └─ approaches/<name>/approach.json    one per approach: how to deploy, reset, commit, trigger
   └─ scenarios/s1-valid-change.json          timed steps, the same for every approach
 ```
@@ -103,11 +105,12 @@ campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
 ```json
 {
   "name": "s1-smoke",
-  "protocol": "protocol/protocol-v3.json",
+  "protocol": "protocol/protocol-v4.json",
   "scenario": "scenarios/s1-valid-change.json",
   "validRuns": 2,
   "maxBlocks": 2,
-  "seed": 20261115
+  "seed": 20261115,
+  "approaches": ["way-a", "way-b", "way-c", "way-d"]
 }
 ```
 
@@ -119,21 +122,32 @@ campaigns/s1-smoke.json          which scenario, how many valid runs, block seed
 | `validRuns` | Valid runs needed per approach. At least 1, at most `maxBlocks` |
 | `maxBlocks` | Blocks at most. Not more than `maxBlocks` of the protocol (25) |
 | `seed` | Seed of the block order. The same seed gives the same order |
+| `approaches` | Optional. The approaches that run, by `name`, in the order used for the block draw. Missing: every approach of the protocol runs. Not allowed: an empty list, a name the protocol does not list, a name listed twice |
 
-The ten campaign files:
+The `approaches` list only chooses which approaches run. Every descriptor of the
+protocol is still loaded, so the tools of an approach that does not run are known
+to the runner and held at 0 replicas in every run.
 
-| File | Scenario | Protocol | Valid runs | Blocks at most |
-|---|---|---|---|---|
-| `campaigns/s1-smoke.json` | S1 | 3 | 2 | 2 |
-| `campaigns/s2-smoke.json` | S2 | 3 | 1 | 1 |
-| `campaigns/s3-smoke.json` | S3 | 3 | 1 | 1 |
-| `campaigns/s4-smoke.json` | S4 | 3 | 1 | 1 |
-| `campaigns/s5-smoke.json` | S5 | 3 | 1 | 1 |
-| `campaigns/s1.json` | S1 | 3 | 20 | 25 |
-| `campaigns/s2.json` | S2 | 3 | 10 | 25 |
-| `campaigns/s3.json` | S3 | 3 | 10 | 25 |
-| `campaigns/s4.json` | S4 | 3 | 10 | 25 |
-| `campaigns/s5.json` | S5 | 3 | 10 | 25 |
+The twelve campaign files:
+
+| File | Scenario | Protocol | Valid runs | Blocks at most | Approaches |
+|---|---|---|---|---|---|
+| `campaigns/s1-smoke.json` | S1 | 4 | 2 | 2 | the four default Ways |
+| `campaigns/s2-smoke.json` | S2 | 4 | 1 | 1 | the four default Ways, `way-b-hardened` |
+| `campaigns/s3-smoke.json` | S3 | 4 | 1 | 1 | the four default Ways, `way-a-hardened`, `way-c-hardened` |
+| `campaigns/s4-smoke.json` | S4 | 4 | 1 | 1 | the four default Ways |
+| `campaigns/s5-smoke.json` | S5 | 4 | 1 | 1 | the four default Ways, `way-b-hardened` |
+| `campaigns/s1-hardened-control-smoke.json` | S1 | 4 | 1 | 1 | the three hardened Ways |
+| `campaigns/s1.json` | S1 | 4 | 20 | 25 | the four default Ways |
+| `campaigns/s2.json` | S2 | 4 | 10 | 25 | the four default Ways, `way-b-hardened` |
+| `campaigns/s3.json` | S3 | 4 | 10 | 25 | the four default Ways, `way-a-hardened`, `way-c-hardened` |
+| `campaigns/s4.json` | S4 | 4 | 10 | 25 | the four default Ways |
+| `campaigns/s5.json` | S5 | 4 | 10 | 25 | the four default Ways, `way-b-hardened` |
+| `campaigns/s1-hardened-control.json` | S1 | 4 | 5 | 25 | the three hardened Ways |
+
+A hardened Way runs only in the scenarios where its setting acts. The S1 control
+campaign measures what the hardened settings cost in CPU, memory and components
+([decision entry](../docs/DECISIONS.md#2026-11-29-every-way-is-measured-in-a-default-and-a-hardened-profile)).
 
 The files in `campaigns/legacy/` have the format of before 2026-11-15
 (`repetitions`, `ways`, `versionKey` and per-Way durations). The runner no longer
@@ -149,6 +163,9 @@ with `protocolVersion` 2. `protocol/protocol-v3.json` is version 2 plus
 `protocol/protocol-v4.json` is version 3 plus `observationSecondsAfterInfraUp`
 and `repeatFailedTriggers`; since 29 November every campaign file, full and
 smoke, uses it ([decision entry](../docs/DECISIONS.md#2026-11-29-protocol-version-4-observes-s3-for-420-s-after-infraup-and-repeats-a-trigger-that-failed-in-the-outage)).
+Version 4 also lists seven approaches: the four default Ways and the three
+hardened variants `way-a-hardened`, `way-b-hardened` and `way-c-hardened`
+([decision entry](../docs/DECISIONS.md#2026-11-29-every-way-is-measured-in-a-default-and-a-hardened-profile)).
 Versions 1 to 3 stay for reading the old results. The runner refuses a file named `protocol-v<N>.json` whose
 `protocolVersion` is not N. The reasons are in the
 [decision entry](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
@@ -181,7 +198,7 @@ Versions 1 to 3 stay for reading the old results. The runner refuses a file name
 | `unsentLimitRatio` | 0.01 | Instrument check: share of scheduled requests without an observation |
 | `resourceGapLimitSeconds` | 15 | Instrument check: longest gap between resource samples of a node |
 | `bootstrapResamples`, `bootstrapSeed` | 10000, 20261115 | Bootstrap interval of the median in `summary.csv` |
-| `approaches` | four paths | The approach descriptors, in the order used for the block draw |
+| `approaches` | four paths (seven in version 4) | The approach descriptors, in the order used for the block draw. A campaign file with its own `approaches` list runs only those, in its own order |
 | `workload` | object | Fixed fields that `InvariantCheck` compares with the live objects |
 | `database` | object | Where the runner empties the request table before every run |
 | `infrastructureScope` | missing (`run` in versions 3 and 4) | `all` or missing: the tools of every approach run in every run. `run`: in each run only the tools of the approach under test run, the others are at 0 replicas |
@@ -293,9 +310,25 @@ The structure of the file also decides which metrics are reported:
 | `readyCheck` | no | Command polled before a repeated trigger until it exits 0, every `intervalSeconds`, within `deadlineSeconds`. Runs with the `triggerTimeoutSeconds` limit. Way C uses `tools/way-c-bus-ready.sh`, which passes when RabbitMQ has a Spring Cloud Bus queue with a consumer for every ready probe pod and for Config Server |
 | `infrastructure` | yes | Namespace and Deployment of every delivery component. Used for O1, O2, O5 and by `infraDown` |
 | `declared` | yes | Facts reported as O5 |
+| `variantOf` | no | The default approach this one hardens. Missing for the four default Ways. The campaign refuses a variant of an approach the protocol does not list and a variant of a variant |
 
 Commands are argument lists and are started without a shell. The descriptor has no
 field for rate, replicas, durations or validity rules.
+
+The three hardened descriptors:
+
+| Descriptor | `variantOf` | Manifests | Tools | Setting |
+|---|---|---|---|---|
+| `approaches/way-a-hardened/approach.json` | `way-a` | `deploy/way-a-envvar` | `platform/reloader-hardened` | Reloader with `--reload-on-create=true` and `--sync-after-restart=true` |
+| `approaches/way-b-hardened/approach.json` | `way-b` | `deploy/way-b-volume` | `platform/config-watcher-hardened` | Watcher env `SPRING_CLOUD_KUBERNETES_DISCOVERY_INCLUDENOTREADYADDRESSES=true` |
+| `approaches/way-c-hardened/approach.json` | `way-c` | `deploy/way-c-hardened` | `platform/config-server`, `platform/rabbitmq`, as Way C | probe-service env `SPRING_CLOUD_CONFIG_FAILFAST=true`, `SPRING_CLOUD_CONFIG_RETRY_ENABLED=true`, `SPRING_CLOUD_CONFIG_RETRY_MAXATTEMPTS=100` |
+
+Apart from `name`, `title`, the fields in the table and, for Way C, the
+`serviceCoupling` text, each hardened descriptor is the same as its default. The hardened tool manifests `deploy/reloader/reloader-hardened.yaml` and
+`deploy/platform/watcher-hardened.yaml` have `replicas: 0`. Each is its own
+Deployment, so the runner can keep the default tool and its variant apart. The
+reasons are in the
+[decision entry](../docs/DECISIONS.md#2026-11-29-every-way-is-measured-in-a-default-and-a-hardened-profile).
 
 Way A and Way B use one `kubectl patch` on two keys of the ConfigMap `demo-config`
 as `reset` and `commit` and have no `trigger`. Way C uses
@@ -321,25 +354,30 @@ ConfigMap stay. Steps by hand are in the [Way D runbook](runbook-way-d.md).
 
 1. Reads the four kinds of files and checks them.
 2. Draws the order of all blocks from the seed. Every block holds every approach
-   once.
+   of the run set once. The run set is the `approaches` list of the campaign
+   file, or every approach of the protocol when the list is missing.
 3. Creates `results/raw/<date-time>_<name>/` and writes `campaign.json` and
-   `approaches/<name>.json`. With `infrastructureScope` `run` it then scales every
-   tool Deployment of every approach up to its replica count (at least 1), and
-   writes `fingerprint.json`.
+   `approaches/<name>.json` for every approach of the protocol. With
+   `infrastructureScope` `run` it then scales every tool Deployment of every
+   approach up to its replica count (at least 1), except a tool that only
+   variants use, which it scales to 0. Then it writes `fingerprint.json`.
 4. Runs the blocks in order. Before each block it checks whether every approach
    already has its valid runs, and stops if so.
 5. Inside a block, each approach is run once. An INVALID run is repeated at once,
    at most `retriesPerBlock` times, then the block moves on.
 6. Prints the number of valid runs per approach, evaluates the folder and writes
    `runs.csv` and `summary.csv`. With `infrastructureScope` `run` it first scales
-   every tool back up and prints `Infrastructure of every approach is up again`,
-   also after a stopped campaign.
+   every tool of a default approach back up and prints `Infrastructure of the
+   default approaches is up again, tools used only by variants are at 0`, also
+   after a stopped campaign. A tool that only variants use stays at 0 here
+   too, so the default Reloader and the hardened one never act at the same time,
+   and neither do the two Watchers.
 
 One run, with the step numbers of the plan:
 
 | # | Step | On failure |
 |---|---|---|
-| 1 | `release` of every approach that has one (only Way D). With `infrastructureScope` `run` (protocol version 3): scale the tools of every other approach to 0 and those of this approach up, each with `rollout status`, and for a tool at 0 wait until its pods are deleted. Then delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
+| 1 | `release` of every approach that has one (only Way D). With `infrastructureScope` `run` (protocol versions 3 and 4): scale the tools of every other approach of the protocol to 0, also of those outside the run set, and those of this approach up, each with `rollout status`, and for a tool at 0 wait until its pods are deleted. Then delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
 | 2 | `reset` of the approach, then `sourceCheck` if it has one | Campaign stops on a failed `reset` |
 | 3 | `kubectl apply -f` of every manifest, wait for the rollout, set `CONFIG_GATE_ENABLED`, wait for the rollout again | Campaign stops |
 | 4 | Settle: wait 100 s | |
@@ -378,7 +416,7 @@ A run id is the local start time, the approach, the block and the attempt:
 ### `campaign.json`
 
 `campaignId`, the campaign file as `config`, the complete protocol as `protocol`,
-the complete scenario as `scenario`, the approach names as `approaches`, and
+the complete scenario as `scenario`, the names of the run set as `approaches`, and
 `blocks`, the order of every block that was drawn. `--evaluate` reads protocol and
 scenario from here, so a folder is evaluated with the constants it was measured
 with, even after the files in the repository changed.
@@ -388,9 +426,28 @@ with, even after the files in the repository changed.
 Written once, before the first run: `gitCommit`, `gitDirty`,
 `kubernetesClientVersion`, `kubernetesServerVersion`, `nodeCount`,
 `workloadImages`, `infrastructureImages`, `javaVersion`, `os`, `machine`,
-`dockerCpus`, `dockerMemoryBytes`. A value that could not be read is `null` and
-does not stop the campaign. `workloadImages` shows the pods that were running
-before the campaign touched anything.
+`dockerCpus`, `dockerMemoryBytes`, `infrastructureSettings`. A value that could
+not be read is `null` and does not stop the campaign. `workloadImages` shows the
+pods that were running before the campaign touched anything.
+
+`infrastructureSettings` has one entry for every tool Deployment of every
+approach of the protocol: `namespace`, `deployment`, the `args` of its first
+container and, as `env`, those environment variables that have a literal
+`value`. Variables that come from `valueFrom` are left out. When the Deployment
+cannot be read, `args` and `env` are `null`. A default tool and its hardened
+variant run the same image (`ghcr.io/stakater/reloader:v1.4.22` for both
+Reloaders, `springcloud/spring-cloud-kubernetes-configuration-watcher:3.1.6` for
+both Watchers), so the image alone cannot show which variant ran. The entry the
+manifest of the hardened Reloader gives:
+
+```json
+{"namespace": "platform", "deployment": "reloader-hardened", "args": ["--reload-on-create=true", "--sync-after-restart=true"], "env": {"RELOADER_DEPLOYMENT_NAME": "reloader-hardened"}}
+```
+
+`infrastructureImages` lists only tool pods that exist when the fingerprint is
+taken. The two hardened tools are at 0 then, so their image ids appear only in
+the pod lists of the runs that use them (`podsBefore` in the meta file), while
+`infrastructureSettings` shows their args and env from the Deployment.
 
 ### `<run id>.ndjson`
 

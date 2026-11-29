@@ -63,15 +63,25 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 
 #### `CampaignConfig`
 
-- Does: holds the six fields of a campaign file and loads everything a campaign
-  needs.
+- Does: holds the seven fields of a campaign file and loads everything a campaign
+  needs. The seventh, `approaches`, is optional and names the run set.
 - In and out: `read(file)` gives a checked `CampaignConfig`. `load()` reads the
   protocol, the scenario and every descriptor named in the protocol and gives a
-  `CampaignConfig.Loaded`.
+  `CampaignConfig.Loaded`. `Loaded.approaches()` holds every descriptor of the
+  protocol, `Loaded.runs()` the names of the run set: the `approaches` list of
+  the campaign file, or every descriptor name when the list is missing.
+  `problems(protocol, descriptors)` checks the run set and the `variantOf`
+  fields.
 - Plan: "Campaign design", "Constants" (valid runs, blocks at most).
 - Easy to get wrong: `load()` resolves paths against the working directory. The
   runner has to be started from the repository root. `validRuns` may not be
   larger than `maxBlocks`, and `maxBlocks` not larger than the 25 of the protocol.
+  The run set is checked in `load()`, not in `read()`, because only the protocol
+  knows the names: an empty list, a name the protocol does not list and a name
+  listed twice are refused, and so are a variant of an unknown approach and a
+  variant of a variant. An approach outside the run set is still loaded, so
+  `Campaign` can hold its tools at 0
+  ([decision entry](../docs/DECISIONS.md#2026-11-29-every-way-is-measured-in-a-default-and-a-hardened-profile)).
 
 #### `Protocol`
 
@@ -114,7 +124,10 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 - Plan: "The adapter contract".
 - Easy to get wrong: `trigger` and `sourceCheck` may be missing but may not be an
   empty list. The check on `commit` and `reset` only looks for the placeholders.
-  Whether the command is atomic cannot be checked by the code.
+  Whether the command is atomic cannot be checked by the code. `variantOf` names
+  the default approach a hardened variant belongs to and is `null` for the four
+  default Ways. The descriptor does not check it itself, because it cannot see
+  the other descriptors; `CampaignConfig.problems(protocol, descriptors)` does.
 
 #### `CampaignRecord`
 
@@ -191,7 +204,13 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 - Easy to get wrong: a run has two clocks. `preparation` times the steps before
   the load (delete, empty the table, reset, deploy, settle, checks). A new `RunnerClock` starts
   just before the load, and all measured times are on it. That is why the
-  `sourceCheck` in a meta file has negative times.
+  `sourceCheck` in a meta file has negative times. The blocks are drawn from
+  `Loaded.runs()`, but the tool Deployments come from every descriptor in
+  `Loaded.approaches()`. `onlyOfVariants()` gives the tools that only variants
+  use. At the start of a campaign and after it, these are scaled to 0 and every
+  other tool up, so the default and the hardened Reloader, or the two Watchers,
+  never act together. In a run of a variant, `isolate` brings its own tool up
+  like that of any other approach.
 
 #### `BlockPlan`
 
@@ -201,8 +220,9 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 - Plan: "Campaign design".
 - Easy to get wrong: all blocks are drawn up front from one `Random`. A smoke
   campaign with the same seed therefore has the same first blocks as the full
-  campaign. The order of `approaches` in the protocol file is the input of the
-  shuffle, so changing it changes every block.
+  campaign. The order of the run set is the input of the shuffle: the
+  `approaches` list of the campaign file, or the order of `approaches` in the
+  protocol file when the campaign file has none. Changing it changes every block.
 
 #### `ClusterControl`
 
@@ -238,12 +258,19 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 #### `Fingerprint`
 
 - Does: collects the environment and writes `fingerprint.json`.
-- In and out: protocol, descriptors and a `CommandRunner` go in, a record with 12
-  fields comes out.
+- In and out: protocol, descriptors and a `CommandRunner` go in, a record with 13
+  fields comes out. The 13th, `infrastructureSettings`, is a list of
+  `ToolSettings`: namespace, Deployment, the `args` of the first container and
+  its env entries with a literal `value`, for every tool Deployment of every
+  approach.
 - Plan: "Raw data and outputs".
 - Easy to get wrong: it is taken once, before the first run. `workloadImages`
   shows the pods that were deployed before the campaign. A command that fails
-  gives `null` and never stops the campaign.
+  gives `null` and never stops the campaign; for a Deployment that cannot be
+  read, `args` and `env` are `null`. `infrastructureSettings` exists because a
+  default tool and its hardened variant run the same image, so
+  `infrastructureImages` alone cannot show which variant ran. An env entry with
+  `valueFrom` is left out.
 
 #### `StepExecutor`
 

@@ -4,5 +4,6 @@
   "scenario": "scenarios/s2-invalid-config.json",
   "validRuns": 1,
   "maxBlocks": 1,
-  "seed": 20261115
+  "seed": 20261115,
+  "approaches": ["way-a", "way-b", "way-c", "way-d", "way-b-hardened"]
 }

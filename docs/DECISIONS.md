@@ -1904,6 +1904,16 @@ structure and for Kubernetes before it was built. My professor has not agreed
 to the change of method yet. I build the hardened profile first and ask him in
 the meeting, so it may still be dropped.
 
+**Update 2026-11-29.** Built test first and checked on the cluster without a
+campaign, see [journal entry 17](../document/journal/17-hardened-variants-built.md).
+Each fix did what its source says: the hardened Reloader applied a change made
+while no Reloader ran 1 s after it started, the hardened Watcher brought three
+pods that the gate had made not ready to v3 with no restart, and the hardened
+client waited 61 s for Config Server with no restart and was ready 30 s after it
+returned. The S1 control campaign files are `campaigns/s1-hardened-control.json`
+and its smoke file. The two hardened tools have `replicas: 0` in their
+manifests and must be applied before every campaign of protocol version 4.
+
 ---
 
 ## 2026-11-29: Protocol version 4 observes S3 for 420 s after infraUp and repeats a trigger that failed in the outage
@@ -1971,6 +1981,35 @@ evaluator and the step executor get new rules with their own tests.
 runner has 606 tests. Re-evaluating the smoke folders of 28 and 29 November with
 the new jar gives byte-identical `runs.csv` and `summary.csv`, so versions 1 to
 3 behave as before. The three hardened descriptors are not in version 4 yet.
+
+---
+
+## 2026-11-29: O1 and O2 count a pod for a tool only when at most two name parts follow the tool name
+
+**Problem.** O1 and O2 sum the CPU and memory of the pods of an approach's tools.
+The resource samples carry only namespace and pod name, so a pod belongs to a
+tool when its name starts with the tool name and a dash. With the hardened
+variants, `config-watcher-hardened-7c9d8f6b5-qwert` starts with `config-watcher-`,
+so the default Watcher would be charged for the hardened one if both had pods
+at the same time.
+
+**Rejected.**
+- Matching by the labels of the Deployment selector. The kubelet samples have no
+  labels, and reading every pod's labels in every sample adds API calls inside
+  the measured window.
+- Relying on the isolation of protocol version 3 alone, which holds every other
+  tool at 0. It is true today, but the metric would still be wrong for any
+  campaign or folder in which two such tools ran together.
+
+**Chosen.** After `<tool>-` at most two dash-separated parts may follow: the
+replica set hash and the pod suffix of a Deployment (`config-watcher-5b57946567-dwdxs`),
+or the ordinal of a StatefulSet (`rabbitmq-0`). `config-watcher-hardened-…` has
+three and is not counted for `config-watcher`.
+
+**Cost.** A tool whose own pods had a name with more parts would no longer be
+counted; no tool of the four Ways has one. Re-evaluating the five smoke
+campaigns of 28 and 29 November gives byte-identical `runs.csv` and
+`summary.csv`.
 
 ---
 

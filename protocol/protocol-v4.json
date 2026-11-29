@@ -36,7 +36,10 @@
     "approaches/way-a/approach.json",
     "approaches/way-b/approach.json",
     "approaches/way-c/approach.json",
-    "approaches/way-d/approach.json"
+    "approaches/way-d/approach.json",
+    "approaches/way-a-hardened/approach.json",
+    "approaches/way-b-hardened/approach.json",
+    "approaches/way-c-hardened/approach.json"
   ],
   "workload": {
     "image": "probe-service:0.3.0",

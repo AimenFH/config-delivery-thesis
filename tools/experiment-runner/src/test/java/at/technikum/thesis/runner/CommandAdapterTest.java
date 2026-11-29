@@ -175,7 +175,7 @@ class CommandAdapterTest {
         ApproachDescriptor wayC = descriptor("way-c");
         ApproachDescriptor withCheck = new ApproachDescriptor(wayC.name(), wayC.title(), wayC.manifests(),
                 wayC.reset(), wayC.commit(), wayC.trigger(), wayC.sourceCheck(), wayC.release(),
-                wayC.infrastructure(), wayC.declared(), List.of("bash", "check.sh", "{version}"));
+                wayC.infrastructure(), wayC.declared(), List.of("bash", "check.sh", "{version}"), null);
 
         Optional<ChangeTrigger.Result> check = new CommandAdapter(withCheck, Fixtures.protocol(), recording)
                 .readyCheck(clock);

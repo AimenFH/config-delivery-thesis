@@ -124,7 +124,7 @@ class ProtocolTest {
     }
 
     @Test
-    void protocol_version_four_differs_from_version_three_only_in_the_version_the_observation_after_infra_up_and_the_repeat_of_failed_triggers()
+    void protocol_version_four_differs_from_version_three_only_in_the_version_the_observation_after_infra_up_the_repeat_of_failed_triggers_and_the_hardened_variants()
             throws Exception {
         Protocol versionFour = Fixtures.protocolV4();
 
@@ -132,6 +132,8 @@ class ProtocolTest {
         assertEquals(Fixtures.protocolWith(tree -> {
             tree.put("protocolVersion", 4).put("infrastructureScope", "run").put("observationSecondsAfterInfraUp", 420);
             tree.putObject("repeatFailedTriggers").put("intervalSeconds", 5).put("deadlineSeconds", 60);
+            tree.withArray("approaches").add("approaches/way-a-hardened/approach.json")
+                    .add("approaches/way-b-hardened/approach.json").add("approaches/way-c-hardened/approach.json");
         }), versionFour);
     }
 

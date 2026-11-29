@@ -19,13 +19,15 @@ public record ApproachDescriptor(
         List<String> release,
         List<Infrastructure> infrastructure,
         Declared declared,
-        List<String> readyCheck
+        List<String> readyCheck,
+        String variantOf
 ) {
 
     public ApproachDescriptor(String name, String title, List<String> manifests, List<String> reset,
                               List<String> commit, List<String> trigger, List<String> sourceCheck,
                               List<String> release, List<Infrastructure> infrastructure, Declared declared) {
-        this(name, title, manifests, reset, commit, trigger, sourceCheck, release, infrastructure, declared, null);
+        this(name, title, manifests, reset, commit, trigger, sourceCheck, release, infrastructure, declared, null,
+                null);
     }
 
     public record Infrastructure(String namespace, String deployment) {

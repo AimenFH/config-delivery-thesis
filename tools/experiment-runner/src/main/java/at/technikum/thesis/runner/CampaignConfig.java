@@ -6,7 +6,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public record CampaignConfig(
         String name,
@@ -14,15 +18,26 @@ public record CampaignConfig(
         String scenario,
         int validRuns,
         int maxBlocks,
-        long seed
+        long seed,
+        List<String> approaches
 ) {
+
+    public CampaignConfig(String name, String protocol, String scenario, int validRuns, int maxBlocks, long seed) {
+        this(name, protocol, scenario, validRuns, maxBlocks, seed, null);
+    }
 
     public record Loaded(
             CampaignConfig config,
             Protocol protocol,
             Scenario scenario,
-            List<ApproachDescriptor> approaches
+            List<ApproachDescriptor> approaches,
+            List<String> runs
     ) {
+
+        public Loaded(CampaignConfig config, Protocol protocol, Scenario scenario,
+                      List<ApproachDescriptor> approaches) {
+            this(config, protocol, scenario, approaches, approaches.stream().map(ApproachDescriptor::name).toList());
+        }
     }
 
     public static CampaignConfig read(Path file) throws IOException {
@@ -52,11 +67,18 @@ public record CampaignConfig(
         if (!scenarioProblems.isEmpty()) {
             throw new IllegalArgumentException(scenarioFile + ": " + String.join("; ", scenarioProblems));
         }
-        List<ApproachDescriptor> approaches = new ArrayList<>();
+        List<ApproachDescriptor> descriptors = new ArrayList<>();
         for (String approach : loadedProtocol.approaches()) {
-            approaches.add(ApproachDescriptor.read(root.resolve(approach)));
+            descriptors.add(ApproachDescriptor.read(root.resolve(approach)));
         }
-        return new Loaded(this, loadedProtocol, loadedScenario, List.copyOf(approaches));
+        List<String> setProblems = problems(loadedProtocol, descriptors);
+        if (!setProblems.isEmpty()) {
+            throw new IllegalArgumentException("campaign " + name + ": " + String.join("; ", setProblems));
+        }
+        List<String> runs = approaches == null
+                ? descriptors.stream().map(ApproachDescriptor::name).toList()
+                : List.copyOf(approaches);
+        return new Loaded(this, loadedProtocol, loadedScenario, List.copyOf(descriptors), runs);
     }
 
     public List<String> problems() {
@@ -75,6 +97,37 @@ public record CampaignConfig(
         }
         if (validRuns > maxBlocks) {
             problems.add("validRuns must be at most maxBlocks");
+        }
+        return problems;
+    }
+
+    public List<String> problems(Protocol loadedProtocol, List<ApproachDescriptor> descriptors) {
+        List<String> problems = new ArrayList<>();
+        Map<String, ApproachDescriptor> byName = new LinkedHashMap<>();
+        descriptors.forEach(descriptor -> byName.put(descriptor.name(), descriptor));
+        if (approaches != null) {
+            if (approaches.isEmpty()) {
+                problems.add("approaches is empty");
+            }
+            Set<String> seen = new HashSet<>();
+            for (String approach : approaches) {
+                if (!byName.containsKey(approach)) {
+                    problems.add("approaches names " + approach + ", which the protocol does not list");
+                } else if (!seen.add(approach)) {
+                    problems.add("approaches lists " + approach + " twice");
+                }
+            }
+        }
+        for (ApproachDescriptor descriptor : descriptors) {
+            String of = descriptor.variantOf();
+            if (of == null) {
+                continue;
+            }
+            if (!byName.containsKey(of)) {
+                problems.add(descriptor.name() + " is a variant of " + of + ", which the protocol does not list");
+            } else if (byName.get(of).variantOf() != null) {
+                problems.add(descriptor.name() + " is a variant of " + of + ", which is itself a variant");
+            }
         }
         return problems;
     }
