@@ -19,7 +19,7 @@ two open gate questions. Neither needs a new image.
 | Gate mode | The two modes of 0.3.0: gate off in S1, S3, S4, gate on (pod not ready) in S2 and S5. No mode that keeps the last good values |
 | Database and readiness | The database stays out of the readiness group `readinessState,configGate` |
 | Runner change | `Protocol.read` refuses a file named `protocol-v<N>.json` whose `protocolVersion` is not N |
-| Tests | 552 runner tests pass, 5 of them new |
+| Tests | 5 new runner tests; 552 pass at the freeze, 559 with `mvn -o test` on 29 November |
 
 The reasons are three entries of 2026-11-28 in
 [docs/DECISIONS.md](../../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
@@ -101,19 +101,20 @@ calls `kubectl`; the only processes the tests start are `sh -c` with `echo` and
 Result: 552 tests found, 552 successful, 0 failed. Before this change the suite had
 547 tests.
 
-The jar has not been built again. `mvn -o test` and `mvn -o package` are still to
-do once the smoke campaigns have ended.
+After the smoke campaigns had ended, `mvn -o test` in `tools/experiment-runner`
+on 29 November ran 559 tests with 0 failures. The suite had grown by 7 tests from
+the Argo CD fix of another session in the meantime. The jar in `target/` had
+already been built again at 00:20 on 29 November, after this change was
+committed, and it contains the file name check.
 
 ## Open points
 
-1. Build the jar again (`mvn -o package` in `tools/experiment-runner`). The old jar
-   reads `protocol-v2.json` but does not run the file name check.
-2. The constants of version 2 come from this MacBook. The kubelet delay, the settle
+1. The constants of version 2 come from this MacBook. The kubelet delay, the settle
    time, the `preStop` delay of Way A and the pilot blocks have to be measured on
    the work laptop
    ([entry 11](11-scenarios-from-incident-reports.md#open-points), open point 4).
    If one changes, that is version 3.
-3. `docs/experiment-plan.md` still describes itself as protocol version 1. It needs
+2. `docs/experiment-plan.md` still describes itself as protocol version 1. It needs
    a note that version 2 has the same rules with the additions since 15 November.
-4. The runner still does not check the database before a run
+3. The runner still does not check the database before a run
    ([entry 12](12-database-behind-the-probe-service.md#open-points), open point 2).

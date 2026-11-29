@@ -263,6 +263,36 @@ class CampaignTest {
     }
 
     @Test
+    void every_run_of_every_way_starts_with_the_release_of_way_d_before_the_deployment_is_deleted() throws Exception {
+        Fakes.World world = world("s1-valid-change", 1, 1, 4);
+        world.adapters.get("way-d").hasRelease = true;
+
+        assertEquals(0, world.campaign().run());
+
+        List<String> starts = new ArrayList<>();
+        for (int i = 1; i < world.log.size(); i++) {
+            if (world.log.get(i).equals(DELETE)) {
+                starts.add(world.log.get(i - 1));
+            }
+        }
+        assertEquals(List.of("way-d release", "way-d release", "way-d release", "way-d release"), starts);
+        assertEquals(4, world.log.stream().filter("way-d release"::equals).count());
+    }
+
+    @Test
+    void a_failed_release_stops_the_campaign_with_1_before_the_deployment_is_deleted() throws Exception {
+        Fakes.World world = world("s1-valid-change", 1, 1, 4);
+        world.adapters.get("way-d").hasRelease = true;
+        world.adapters.get("way-d").releaseExitCode = 1;
+
+        int exitCode = world.campaign().run();
+
+        assertEquals(1, exitCode);
+        assertEquals(0, world.store.records.size());
+        assertFalse(world.log.contains(DELETE));
+    }
+
+    @Test
     void a_stop_in_a_later_run_keeps_the_runs_before_it() throws Exception {
         Fakes.World world = world("s1-valid-change", 1, 1, 4);
         String third = BlockPlan.draw(NAMES, 1, 4).get(0).get(2);

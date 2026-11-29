@@ -1709,6 +1709,68 @@ database before a run (open point 2 of journal entry 12).
 
 ---
 
+## 2026-11-28: Every run starts by deleting the Argo CD Application of Way D
+
+**Problem.** The S3 smoke campaign `results/raw/20261128-225756_s3-smoke` stopped
+before its second run with `Campaign stopped: the state is not steady after 120 s`.
+Its first run was Way D. S3 scales the Argo CD controller, repo server and Redis
+to 0 at 90 s, the commit of v2 (`c065af7`) comes at 120 s and `infraUp` at 210 s.
+The controller came back at 22:04:40 UTC, its first comparison ended in sync status
+`Unknown` and the next one, at 22:07:04, in `OutOfSync`. The run ended at 22:07:10
+with v1 on all 18001 answers. The Application `platform/way-d` stayed in the
+cluster with automated sync. At 22:09:09, during the preparation of the Way B run,
+its automated sync applied `c065af7` and replaced the Way B Deployment
+`thesis/probe-service` with the Way D one (tracking id
+`way-d:apps/Deployment:thesis/probe-service`, values from `demo-config-gitops`,
+v2). The steady check then saw v2 and new pod names. `selfHeal: false` keeps Argo
+CD away from the other Ways only as long as no new revision is waiting. Any Way D
+run that ends before Argo CD has applied its last commit leaves such a revision
+behind. Today only S3 does that, because only S3 stops Argo CD.
+
+**Rejected.**
+- Keep Way D running until Argo CD has synced. The observation window is the same
+  150 s for every Way. A longer window for one Way would change what U4 and the
+  other metrics mean for it, and in S3 the late sync is the result being measured.
+- A core step that waits until Argo CD reports `Synced` before the next run. The
+  core would need to know Argo CD, and the wait would let the pending revision
+  roll out first, so the next run would start after an extra rollout that the
+  other Ways do not get. If the sync never comes, the campaign waits with no
+  bound that the protocol defines.
+- Checks or cleanup in the reset of Way A, B and C. Three Ways would each carry
+  code for a fourth one, and a new Way would have to know about all others.
+- Turning off automated sync and syncing from the `trigger`. That changes how
+  Way D delivers, the thing under test, and adds an operator action per change
+  to `declared`.
+- Patching `syncPolicy` to suspend automated sync at the end of a Way D run. It
+  does the same as deleting the Application, needs a second command in the reset
+  to turn it back on, and runs only if the Way D run reaches its end. A campaign
+  that stops inside a Way D run would leave the next campaign with the same
+  problem.
+
+**Chosen.** The approach descriptor gets an optional `release` command. At the
+start of every run, before the Deployment is deleted, the core runs the `release`
+of every approach that has one, in the order of the protocol file. A failed
+`release` stops the campaign. Way D's `release` is `kubectl -n platform delete
+application way-d --ignore-not-found --wait=true`. The Application has no
+finalizer, so its resources stay and the next step of the core deletes the
+Deployment as for every Way. The `reset` of Way D applies the Application again,
+so a Way D run starts as before. Way A, B and C have no `release`. Every run of
+every Way now starts from the same state: no delivery component of another Way
+can act on `thesis/probe-service`, and this also holds for the first run of a
+campaign after one that stopped.
+
+**Cost.** One `kubectl delete` of about a second in the preparation of every run,
+outside the measured window. The descriptor schema has one field more, the
+`DeliveryAdapter` one method more, and the copies under `results/raw/.../approaches/`
+show `"release" : null` for Way A, B and C. The jar built before this change reads
+descriptors with `FAIL_ON_UNKNOWN_PROPERTIES` and refuses a `release` field. The
+line therefore went into `approaches/way-d/approach.json` only after the smoke
+campaigns S4 and S5 had ended, on 29 November, together with a rebuild of the jar. The new jar reads the descriptors without the line. S3 has to be
+run again in full. The runs of S1, S2, S4 and S5 are not affected, because Argo CD
+synced inside their Way D runs.
+
+---
+
 <!-- Template for new entries:
 
 ## YYYY-MM-DD — <decision in one line>

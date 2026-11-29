@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -34,6 +35,7 @@ public final class Campaign {
     private final Path results;
     private final ClusterControl cluster;
     private final ObjectMapper json = new ObjectMapper();
+    private final Map<String, DeliveryAdapter> adapterOf = new LinkedHashMap<>();
     private String firstImageId;
 
     public Campaign(CampaignConfig.Loaded loaded, Supplier<Sampler> samplers, RunJudge judge,
@@ -73,7 +75,7 @@ public final class Campaign {
         Files.createDirectories(directory.resolve("approaches"));
         json.writerWithDefaultPrettyPrinter().writeValue(directory.resolve("campaign.json").toFile(),
                 new CampaignRecord(campaignId, config, loaded.protocol(), loaded.scenario(), names, blocks));
-        Map<String, DeliveryAdapter> adapterOf = new LinkedHashMap<>();
+        adapterOf.clear();
         for (ApproachDescriptor descriptor : loaded.approaches()) {
             json.writerWithDefaultPrettyPrinter().writeValue(
                     directory.resolve("approaches").resolve(descriptor.name() + ".json").toFile(), descriptor);
@@ -126,6 +128,12 @@ public final class Campaign {
                 block, attempt);
         RunnerClock preparation = new RunnerClock();
 
+        for (DeliveryAdapter each : adapterOf.values()) {
+            Optional<ChangeTrigger.Result> released = each.release(preparation);
+            if (released.isPresent()) {
+                must("the release of " + each.name(), released.get());
+            }
+        }
         must("deleting the Deployment", cluster.deleteDeployment(preparation));
         must("waiting until the pods are gone", cluster.waitUntilPodsGone(preparation));
         must("emptying the table " + protocol.database().table(), cluster.emptyTable(preparation));

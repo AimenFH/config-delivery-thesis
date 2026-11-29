@@ -7,6 +7,7 @@
   "trigger": ["kubectl", "-n", "platform", "annotate", "application", "way-d",
               "argocd.argoproj.io/refresh=normal", "--overwrite"],
   "sourceCheck": ["bash", "-c", "git -C \"${CONFIG_REPO_WAY_D:-$HOME/config-repo-way-d}\" ls-remote -q --exit-code origin refs/heads/way-d"],
+  "release": ["kubectl", "-n", "platform", "delete", "application", "way-d", "--ignore-not-found", "--wait=true"],
   "infrastructure": [
     {"namespace": "platform", "deployment": "argocd-application-controller"},
     {"namespace": "platform", "deployment": "argocd-repo-server"},

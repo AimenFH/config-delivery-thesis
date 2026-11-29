@@ -254,7 +254,7 @@ class RunProcedureTest {
         CampaignConfig.Loaded base = Fakes.World.loaded("s1-valid-change", 1, 1, 2);
         ApproachDescriptor wayA = base.approaches().get(0);
         ApproachDescriptor other = new ApproachDescriptor("other", "Other", wayA.manifests(), wayA.reset(),
-                wayA.commit(), null, null, List.of(new ApproachDescriptor.Infrastructure("delivery", "operator")),
+                wayA.commit(), null, null, null, List.of(new ApproachDescriptor.Infrastructure("delivery", "operator")),
                 wayA.declared());
         Fakes.World world = new Fakes.World(new CampaignConfig.Loaded(base.config(), base.protocol(),
                 base.scenario(), List.of(wayA, other)), results);

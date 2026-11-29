@@ -16,6 +16,7 @@ public record ApproachDescriptor(
         List<String> commit,
         List<String> trigger,
         List<String> sourceCheck,
+        List<String> release,
         List<Infrastructure> infrastructure,
         Declared declared
 ) {
@@ -67,6 +68,9 @@ public record ApproachDescriptor(
         }
         if (sourceCheck != null && sourceCheck.isEmpty()) {
             problems.add("sourceCheck is empty");
+        }
+        if (release != null && release.isEmpty()) {
+            problems.add("release is empty");
         }
         if (infrastructure == null || infrastructure.isEmpty()) {
             problems.add("infrastructure is empty");

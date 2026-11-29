@@ -52,7 +52,7 @@ class CommandAdapterTest {
         ApproachDescriptor descriptor = new ApproachDescriptor("x", "X", List.of("m"),
                 List.of("r", "{initialVersion}", "{initialTimeoutMs}"),
                 List.of("c", "{initialVersion}>{version}", "{initialTimeoutMs}>{timeoutMs}", "{version}{version}"),
-                List.of("t", "{version}", "{timeoutMs}", "{initialVersion}"), null,
+                List.of("t", "{version}", "{timeoutMs}", "{initialVersion}"), null, null,
                 List.of(new ApproachDescriptor.Infrastructure("ns", "d")),
                 new ApproachDescriptor.Declared(List.of(), 0, false, "none"));
         CommandAdapter adapter = new CommandAdapter(descriptor, Fixtures.protocol(), fake);
@@ -67,7 +67,7 @@ class CommandAdapterTest {
     void deployAppliesEveryManifestsEntry() throws Exception {
         ApproachDescriptor wayA = descriptor("way-a");
         ApproachDescriptor two = new ApproachDescriptor(wayA.name(), wayA.title(), List.of("deploy/one", "deploy/two"),
-                wayA.reset(), wayA.commit(), null, null, wayA.infrastructure(), wayA.declared());
+                wayA.reset(), wayA.commit(), null, null, null, wayA.infrastructure(), wayA.declared());
 
         List<ChangeTrigger.Result> results = new CommandAdapter(two, Fixtures.protocol(), fake).deploy(clock);
 
@@ -80,7 +80,7 @@ class CommandAdapterTest {
     void deployStopsAtTheFirstFailingEntry() throws Exception {
         ApproachDescriptor wayA = descriptor("way-a");
         ApproachDescriptor two = new ApproachDescriptor(wayA.name(), wayA.title(), List.of("deploy/one", "deploy/two"),
-                wayA.reset(), wayA.commit(), null, null, wayA.infrastructure(), wayA.declared());
+                wayA.reset(), wayA.commit(), null, null, null, wayA.infrastructure(), wayA.declared());
         exitCode = 1;
 
         List<ChangeTrigger.Result> results = new CommandAdapter(two, Fixtures.protocol(), fake).deploy(clock);
@@ -108,6 +108,26 @@ class CommandAdapterTest {
         assertEquals(List.of(descriptor("way-c").trigger(), descriptor("way-c").sourceCheck()), commands);
         assertEquals(0, trigger.orElseThrow().exitCode());
         assertEquals(25, check.orElseThrow().finishedAt());
+    }
+
+    @Test
+    void releaseIsEmptyWhenTheDescriptorHasNone() throws Exception {
+        assertEquals(Optional.empty(), adapter("way-b").release(clock));
+        assertEquals(List.of(), commands);
+    }
+
+    @Test
+    void releaseRunsItsCommandAsWritten() throws Exception {
+        ApproachDescriptor wayD = descriptor("way-d");
+        ApproachDescriptor withRelease = new ApproachDescriptor(wayD.name(), wayD.title(), wayD.manifests(),
+                wayD.reset(), wayD.commit(), wayD.trigger(), wayD.sourceCheck(),
+                List.of("kubectl", "delete", "application", "{version}"), wayD.infrastructure(), wayD.declared());
+
+        Optional<ChangeTrigger.Result> release = new CommandAdapter(withRelease, Fixtures.protocol(), fake)
+                .release(clock);
+
+        assertEquals(List.of(List.of("kubectl", "delete", "application", "{version}")), commands);
+        assertEquals(0, release.orElseThrow().exitCode());
     }
 
     @Test

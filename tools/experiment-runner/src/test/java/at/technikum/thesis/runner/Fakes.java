@@ -203,10 +203,12 @@ final class Fakes {
         private final VirtualTime time;
         boolean hasTrigger = true;
         boolean hasSourceCheck = true;
+        boolean hasRelease = false;
         int resetExitCode = 0;
         int deployExitCode = 0;
         int triggerExitCode = 0;
         int sourceCheckExitCode = 0;
+        int releaseExitCode = 0;
         Function<Payload, Integer> commitExitCode = payload -> 0;
         boolean commitThrows = false;
         double commitMillis = 120;
@@ -261,6 +263,14 @@ final class Fakes {
                 return Optional.empty();
             }
             return Optional.of(result("sourceCheck", clock, sourceCheckMillis, sourceCheckExitCode));
+        }
+
+        @Override
+        public Optional<ChangeTrigger.Result> release(RunnerClock clock) {
+            if (!hasRelease) {
+                return Optional.empty();
+            }
+            return Optional.of(result("release", clock, 0, releaseExitCode));
         }
 
         @Override
@@ -414,6 +424,7 @@ final class Fakes {
                 Adapter adapter = new Adapter(descriptor.name(), descriptor.infrastructure(), log, time);
                 adapter.hasTrigger = descriptor.trigger() != null;
                 adapter.hasSourceCheck = descriptor.sourceCheck() != null;
+                adapter.hasRelease = descriptor.release() != null;
                 adapters.put(descriptor.name(), adapter);
             }
         }

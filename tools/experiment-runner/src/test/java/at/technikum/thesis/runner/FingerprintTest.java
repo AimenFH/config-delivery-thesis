@@ -191,7 +191,7 @@ class FingerprintTest {
     void the_pods_of_every_infrastructure_namespace_of_any_approach_are_listed() throws Exception {
         ApproachDescriptor other = new ApproachDescriptor("other", "Other", List.of("m"),
                 List.of("r", "{initialVersion}", "{initialTimeoutMs}"), List.of("c", "{version}", "{timeoutMs}"),
-                null, null, List.of(new ApproachDescriptor.Infrastructure("delivery", "operator")),
+                null, null, null, List.of(new ApproachDescriptor.Infrastructure("delivery", "operator")),
                 new ApproachDescriptor.Declared(List.of(), 0, false, "none"));
         outputs.put("kubectl -n delivery get pods -o json", Fakes.Kubectl.list(
                 Fakes.Kubectl.pod("delivery", "operator-1", "thesis-worker", "operator", "sha256:operator")));

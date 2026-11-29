@@ -67,6 +67,14 @@ public final class CommandAdapter implements DeliveryAdapter {
     }
 
     @Override
+    public Optional<ChangeTrigger.Result> release(RunnerClock clock) {
+        if (descriptor.release() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(runner.run(descriptor.release(), clock));
+    }
+
+    @Override
     public List<ApproachDescriptor.Infrastructure> infrastructure() {
         return descriptor.infrastructure();
     }

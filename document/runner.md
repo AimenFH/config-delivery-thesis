@@ -280,6 +280,7 @@ The structure of the file also decides which metrics are reported:
 | `commit` | yes | Command that writes a payload in one atomic change. Must contain `{version}` and `{timeoutMs}` |
 | `trigger` | no | Command run after a successful commit |
 | `sourceCheck` | no | Command timed before every run. Its duration is stored in the meta file and used by no metric |
+| `release` | no | Command that stops the delivery component from acting on the workload. Run at the start of every run of every approach, see step 1 below |
 | `infrastructure` | yes | Namespace and Deployment of every delivery component. Used for O1, O2, O5 and by `infraDown` |
 | `declared` | yes | Facts reported as O5 |
 
@@ -301,8 +302,10 @@ when the file changed, and pushes. It stops when the folder is on another branch
 `tools/way-d-reset.sh <version> <timeoutMs>` is the `reset`: it calls the commit
 script, deletes the Argo CD Application `way-d`, applies it again and waits until
 Argo CD has synced the pushed commit and the Deployment exists. The `trigger` is
-one `kubectl annotate` that tells Argo CD to look at Git. Steps by hand are in the
-[Way D runbook](runbook-way-d.md).
+one `kubectl annotate` that tells Argo CD to look at Git. The `release` deletes the
+Application `way-d` (`kubectl -n platform delete application way-d
+--ignore-not-found --wait=true`). It has no finalizer, so the Deployment and the
+ConfigMap stay. Steps by hand are in the [Way D runbook](runbook-way-d.md).
 
 ## What a campaign does
 
@@ -322,7 +325,7 @@ One run, with the step numbers of the plan:
 
 | # | Step | On failure |
 |---|---|---|
-| 1 | Delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
+| 1 | `release` of every approach that has one (only Way D), delete the Deployment, wait until its pods are gone, empty the table `probe_request` (see the [`database` block](#protocol-file)) | Campaign stops |
 | 2 | `reset` of the approach, then `sourceCheck` if it has one | Campaign stops on a failed `reset` |
 | 3 | `kubectl apply -f` of every manifest, wait for the rollout, set `CONFIG_GATE_ENABLED`, wait for the rollout again | Campaign stops |
 | 4 | Settle: wait 100 s | |
@@ -636,7 +639,7 @@ flowchart LR
 | `Scenario` | Steps, payloads, gate and invalid versions of a scenario file, and which metrics it reports |
 | `Payload` | A `configVersion` and a `timeoutMs` |
 | `ApproachDescriptor` | The fields of an approach descriptor |
-| `DeliveryAdapter` | Interface between the core and an approach: deploy, reset, commit, trigger, sourceCheck, infrastructure, declared |
+| `DeliveryAdapter` | Interface between the core and an approach: deploy, reset, commit, trigger, sourceCheck, release, infrastructure, declared |
 | `CommandAdapter` | The one implementation: fills the placeholders and runs the commands of a descriptor |
 | `CommandRunner` | Runs one command and returns a `ChangeTrigger.Result`. Replaced by a fake in tests |
 | `ChangeTrigger` | Starts a child process and records start, end, exit code and output |

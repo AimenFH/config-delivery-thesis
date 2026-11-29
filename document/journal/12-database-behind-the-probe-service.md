@@ -21,7 +21,7 @@ one row to PostgreSQL for every `GET /probe`.
 | Ways | All four Deployments get `DB_URL`, `DB_USER` and `DB_PASSWORD` |
 | New tests | 11 in three classes, against a PostgreSQL container |
 | Table between runs | Emptied by the runner before every run, since 28 November |
-| Runs on the cluster | S1 smoke campaign on 28 November, results below |
+| Runs on the cluster | Smoke campaigns S1 to S5 on 28 November, results below. S3 stopped after its Way D run and passed in a rerun on 29 November |
 
 The code is in three commits of 23 November: `0f924ff` (database),
 `5e203ee` (Spring Boot 4) and `d41a11d` (database settings in the Ways). The
@@ -166,6 +166,148 @@ The table `probe_request` had 33 rows before the campaign and 97 720 after it.
 Argo CD synced four times, all inside the two Way D runs. No sync fell into a
 run of Way A, B or C.
 
+## Smoke campaigns S2 to S5 with the database
+
+I ran the four smoke campaigns one after the other on the evening of 28 November,
+with the runner jar of 15:48 (the one with the step that empties the table), image
+`probe-service:0.3.0` with the same image id as the S1 smoke, and the block order
+`[way-d, way-b, way-a, way-c]` from the seed 20261115.
+
+| Campaign | Folder | Time | Valid runs | Exit code |
+|---|---|---|---|---|
+| S2 | `results/raw/20261128-221229_s2-smoke` | 22:12 to 22:57 | 4 of 5 | 0 |
+| S3 | `results/raw/20261128-225756_s3-smoke` | 22:57 to 23:11 | 1 of 1, stopped before the second run | 1 |
+| S4 | `results/raw/20261128-231230_s4-smoke` | 23:12 to 23:42 | 4 of 4 | 0 |
+| S5 | `results/raw/20261128-234257_s5-smoke` | 23:42 to 00:19 | 4 of 4 | 0 |
+
+Each campaign wants one valid run per Way, so every value below is from one run.
+They show that the scenarios still work with the database. They are a hint for
+the full campaigns, not a result. The earlier values are from `probe-service:0.2.0`
+without a database, and S2 and S3 had no Way D then.
+
+The fingerprint of S2 says commit `ead0fa8` and clean. S3 and S4 say `ead0fa8` and
+dirty, and S5 says `d3116a2` and dirty. Other sessions were editing runner
+sources and documents during these campaigns, and `d3116a2` was committed at 23:28
+while S4 ran. None of that changed the jar, which stayed the build of 15:48.
+
+### S2 invalid configuration
+
+The first Way D attempt was INVALID with `schedule lag over 100 ms for 2
+requests, highest 128.2 ms`. The second attempt was VALID. It was the first S2
+run of Way D.
+
+| | Way A | Way B | Way C | Way D |
+|---|---|---|---|---|
+| Flags | none | `FAILED_REQUESTS`, `NOT_RECOVERED` | `FAILED_REQUESTS`, `LOW_RESOLUTION` | none |
+| E1 exposed replicas | 0 | 3 | 3 | 0 |
+| E2 exposed requests | 0 | 315 | 316 | 0 |
+| E3 failed-request ratio, bad commit to fix | 0 | 0.191 | 0.895 | 0 |
+| E3 longest outage, bad commit to fix | 0 | 22.9 s | 107.4 s | 0 |
+| E4 lowest serving replicas | 3 | 0 | 0 | 3 |
+| R1 recovery time | 36.3 s | censored | 6.1 s | 37.8 s |
+
+Compared with the S2 smoke of 15 November ([entry 06](06-experiment-protocol.md#s2-invalid-configuration)):
+the pattern is the same. Way A and Way D never exposed a replica, Way B did not
+recover, and Way C lost all replicas and recovered after the fix. R1 grew from
+28.3 s to 36.3 s for Way A and from 4.5 s to 6.1 s for Way C. E2 of Way B went
+from 276 to 315. The other values are within a few percent.
+
+### S3 infrastructure outage
+
+The Way D run was VALID with `LOST_UPDATE`: U1 0, U2 13.4 s for the replacement
+pod, U3 0, U4 censored, U5 0. Argo CD was down when the commit came, so no pod
+reached v2 inside the run. The replacement pod started from the unchanged
+ConfigMap with v1.
+
+Then the campaign stopped with `the state is not steady after 120 s`. Argo CD
+was back from `infraUp` at 210 s but had not synced v2 by the end of the run. At
+23:09:09, two minutes into the setup of the Way B run, its automated sync applied
+revision `c065af7` and replaced the Way B Deployment with its own Deployment on v2.
+The steady check saw v2 and changing pod names. Ways A, B and C did not run. This
+does not happen in S1, S2, S4 or S5, because Argo CD stays up there and syncs
+inside the Way D run. Open point 7 has the fix.
+
+### S4 rapid successive changes
+
+| | Way A | Way B | Way C | Way D |
+|---|---|---|---|---|
+| Flags | none | none | `LOW_RESOLUTION` | none |
+| Q1 final convergence time | 46.5 s | 81.5 s | 4.3 s | 42.9 s |
+| Q2 mixed-version time | 28.9 s | 0.2 s | 1.9 s | 26.6 s |
+| Q3 most versions at once | 2 | 2 | 2 | 2 |
+| Q4 pods that answered v2 | 0 | 0 | 3 | 0 |
+| Q4 answers with v2 | 0 | 0 | 374 | 0 |
+| Q5 pod regressions | 0 | 0 | 0 | 0 |
+| Q6 failed-request ratio | 0 | 0 | 0 | 0 |
+| Q7 commit gap | 10.0 s | 10.0 s | 9.8 s | 9.9 s |
+
+Compared with 21 November ([entry 11](11-scenarios-from-incident-reports.md#s4)),
+Way A changed the most. Then a v2 pod became ready before the v3 rollout began, so
+three versions were served at once and 505 answers carried v2. This time no pod
+answered v2, and Way A went from v1 to v3 like Ways B and D. Q1 grew
+from 30.3 s to 46.5 s for Way A and from 31.1 s to 42.9 s for Way D. Way B and
+Way C stayed close to their earlier values. Way C has `LOW_RESOLUTION` this time.
+
+### S5 invalid configuration and pod restart
+
+| | Way A | Way B | Way C | Way D |
+|---|---|---|---|---|
+| Flags | none | `FAILED_REQUESTS`, `NOT_RECOVERED` | `FAILED_REQUESTS`, `LOW_RESOLUTION` | none |
+| E1 exposed replicas | 0 | 2 | 3 | 0 |
+| E2 exposed requests | 0 | 326 | 326 | 0 |
+| E3 failed-request ratio, bad commit to fix | 0 | 0.191 | 0.868 | 0 |
+| E3 longest outage, bad commit to fix | 0 | 22.9 s | 104.2 s | 0 |
+| E4 lowest serving replicas | 2 | 0 | 0 | 2 |
+| R1 recovery time | 51.3 s | censored | 6.1 s | 42.3 s |
+
+Compared with 21 November ([entry 11](11-scenarios-from-incident-reports.md#s5)),
+the pattern is the same. Ways A and D served with two replicas after the pod
+start, Way B did not recover, and Way C recovered 6.1 s after the fix. R1 grew
+from 34.6 s to 51.3 s for Way A and from 33.5 s to 42.3 s for Way D.
+
+### What the four campaigns show together
+
+The Ways that replace pods take longer with the database: R1 and Q1 of Way A and
+Way D are 8 to 17 s longer than with 0.2.0. Way C recovers 1.0 to 1.6 s later in
+S2 and S5. The times of Way B, the exposed replicas and the failed-request ratios
+barely moved. E2 of Way B rose from 276 to 315 in S2 and from 263 to 326 in S5; I
+have not looked into why.
+This fits the S1 smoke: a pod of 0.3.0 connects to PostgreSQL and runs Flyway
+before it is ready. I have not measured the start time of a pod, so this is my
+explanation, not a result. In S4 the slower start changed what Way A served, not
+only how long it took.
+
+### S3 rerun with the release step
+
+After S5 the runner got the `release` step of open point 7, and the jar was
+rebuilt at 00:20 (559 tests pass). The rerun ran from 00:32 to 01:08 on 29
+November, in the same block order: 4 runs, all VALID, exit code 0. The folder is
+`results/raw/20261129-003216_s3-smoke`. The fingerprint says commit `d3116a2` and
+dirty, because the `release` step and its tests were not committed yet.
+
+| | Way A | Way B | Way C | Way D |
+|---|---|---|---|---|
+| Flags | `LOST_UPDATE` | none | `LOST_UPDATE`, `TRIGGER_FAILED` | `LOST_UPDATE` |
+| U1 pods on v2 before `infraUp` | 1 | 1 | 0 | 0 |
+| U2 replacement pod | 11.1 s | 11.2 s | 113.1 s | 13.1 s |
+| U3 mixed-version time | 198.9 s | 154.8 s | 96.8 s | 0 |
+| U4 catch-up time | censored | 105.9 s | censored | censored |
+| U5 failed-request ratio | 0 | 0 | 0 | 0 |
+
+The Way B run started cleanly after Way D this time. Way D behaved as in the
+stopped campaign: U2 13.1 s against 13.4 s, no pod on v2 inside the run. It is
+the only Way with U3 0. Its replacement pod read the ConfigMap that Argo CD had
+not changed yet, so all three pods stayed on v1, and the update was lost for all
+of them.
+
+Compared with the S3 smoke of 19 November
+([entry 08](08-open-points-in-the-runner.md#the-s3-smoke-campaign-on-the-cluster)),
+Ways A and B have the same pattern. U2 grew from 10.8 s to 11.1 s for Way A and
+from 9.8 s to 11.2 s for Way B. U3 and U4 are within about 2 s. Way C again has
+`TRIGGER_FAILED`: the bus refresh timed out after 15 s, as on 19 November. Its
+replacement pod answered 113.1 s after `deletePod`, against 101.9 s then, and the
+two other pods stayed on v1 to the end. No request failed in any of the four runs.
+
 ## Open points
 
 1. Nothing applies `deploy/data/` or `deploy/probe-db-secret.yaml` by itself.
@@ -187,3 +329,13 @@ run of Way A, B or C.
    PostgreSQL, settings outside the delivery path.
 6. The full campaigns come after everything else. Their estimate of about 31
    hours was made with 0.2.0 and may change.
+7. The S3 smoke campaign `results/raw/20261128-225756_s3-smoke` stopped before
+   its Way B run. Argo CD had not synced v2 by the end of the Way D run, and its
+   automated sync replaced the Way B Deployment two minutes later. The runner now
+   has a `release` step that deletes the Application `way-d` at the start of every
+   run ([decision of 28 November](../../docs/DECISIONS.md#2026-11-28-every-run-starts-by-deleting-the-argo-cd-application-of-way-d)).
+   The `release` line went into `approaches/way-d/approach.json` on 29 November,
+   after S5, together with a rebuild of the jar. The S3 rerun with it had 4 of 4
+   runs VALID, see [S3 rerun with the release step](#s3-rerun-with-the-release-step).
+   After a campaign the Application `way-d` is gone from the cluster. To use Way D
+   by hand, apply `deploy/way-d-gitops/` again.

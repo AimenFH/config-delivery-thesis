@@ -126,7 +126,7 @@ class ApproachDescriptorTest {
                 .map(RecordComponent::getName).collect(Collectors.toSet());
 
         assertEquals(Set.of("name", "title", "manifests", "reset", "commit", "trigger", "sourceCheck",
-                "infrastructure", "declared"), fields);
+                "release", "infrastructure", "declared"), fields);
     }
 
     @Test
@@ -157,8 +157,34 @@ class ApproachDescriptorTest {
     }
 
     @Test
+    void onlyWayDHasARelease() throws Exception {
+        assertEquals(List.of("kubectl", "-n", "platform", "delete", "application", "way-d", "--ignore-not-found",
+                "--wait=true"), ApproachDescriptor.read(WAY_D).release());
+        for (Path file : List.of(WAY_A, WAY_B, WAY_C)) {
+            assertNull(ApproachDescriptor.read(file).release(), file.toString());
+        }
+    }
+
+    @Test
+    void aReleaseIsReadAsAnArgumentList() throws Exception {
+        ApproachDescriptor descriptor = Fixtures.changed(WAY_D, ApproachDescriptor.class,
+                tree -> tree.putArray("release").add("kubectl").add("delete").add("application").add("way-d"));
+
+        assertEquals(List.of("kubectl", "delete", "application", "way-d"), descriptor.release());
+        assertEquals(List.of(), descriptor.problems());
+    }
+
+    @Test
+    void anEmptyReleaseIsRejected() throws Exception {
+        ApproachDescriptor descriptor = Fixtures.changed(WAY_C, ApproachDescriptor.class,
+                tree -> tree.putArray("release"));
+
+        assertEquals(List.of("release is empty"), descriptor.problems());
+    }
+
+    @Test
     void reportsEveryMissingPart() {
-        ApproachDescriptor descriptor = new ApproachDescriptor(null, null, null, null, null, null, null, null, null);
+        ApproachDescriptor descriptor = new ApproachDescriptor(null, null, null, null, null, null, null, null, null, null);
 
         assertEquals(List.of("name is missing", "manifests is empty", "reset is missing", "commit is missing",
                 "infrastructure is empty", "declared is missing"), descriptor.problems());
