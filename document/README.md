@@ -56,6 +56,7 @@ follow [the Way A runbook](runbook-way-a.md#3-run-the-experiment).
 | Document | Read it when you want to |
 |---|---|
 | [System overview in six figures](system-overview.md) | get the whole picture first: what runs where, one request inside a pod, the four Ways, the readiness gate, the runner and one run |
+| [Presentation](presentation/README.md) | build the slide deck of the interim presentation, for presenting and for submission |
 | [Architecture](architecture.md) | understand how the setup is built and why: the fixed core, the adapter boundary, the timeline of a run, the five scenarios |
 | [Probe service API](probe-api.md) | know what each endpoint returns and how the readiness gate works |
 | [Experiment runner](runner.md) | know the arguments, the input files, the files of a campaign and the exit codes |

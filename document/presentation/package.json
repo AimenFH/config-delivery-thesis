@@ -1,0 +1,12 @@
+{
+  "name": "config-delivery-thesis-presentation",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node make_presentation.js"
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1",
+    "sharp": "^0.34.0"
+  }
+}
