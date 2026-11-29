@@ -144,9 +144,12 @@ accepts them. They are kept to read the old results.
 `protocol/protocol-v1.json` holds every constant of the experiment. No approach
 and no campaign can override it. `protocol/protocol-v2.json` has the same content
 with `protocolVersion` 2. `protocol/protocol-v3.json` is version 2 plus
-`infrastructureScope` `run`; since 29 November every campaign file, full and
-smoke, uses it ([decision entry](../docs/DECISIONS.md#2026-11-29-protocol-version-3-runs-every-way-with-only-its-own-tools)).
-Versions 1 and 2 stay for reading the old results. The runner refuses a file named `protocol-v<N>.json` whose
+`infrastructureScope` `run`
+([decision entry](../docs/DECISIONS.md#2026-11-29-protocol-version-3-runs-every-way-with-only-its-own-tools)).
+`protocol/protocol-v4.json` is version 3 plus `observationSecondsAfterInfraUp`
+and `repeatFailedTriggers`; since 29 November every campaign file, full and
+smoke, uses it ([decision entry](../docs/DECISIONS.md#2026-11-29-protocol-version-4-observes-s3-for-420-s-after-infraup-and-repeats-a-trigger-that-failed-in-the-outage)).
+Versions 1 to 3 stay for reading the old results. The runner refuses a file named `protocol-v<N>.json` whose
 `protocolVersion` is not N. The reasons are in the
 [decision entry](../docs/DECISIONS.md#2026-11-28-protocol-version-2-is-frozen-for-the-full-campaigns).
 
@@ -181,7 +184,9 @@ Versions 1 and 2 stay for reading the old results. The runner refuses a file nam
 | `approaches` | four paths | The approach descriptors, in the order used for the block draw |
 | `workload` | object | Fixed fields that `InvariantCheck` compares with the live objects |
 | `database` | object | Where the runner empties the request table before every run |
-| `infrastructureScope` | missing (`run` in version 3) | `all` or missing: the tools of every approach run in every run. `run`: in each run only the tools of the approach under test run, the others are at 0 replicas |
+| `infrastructureScope` | missing (`run` in versions 3 and 4) | `all` or missing: the tools of every approach run in every run. `run`: in each run only the tools of the approach under test run, the others are at 0 replicas |
+| `observationSecondsAfterInfraUp` | missing (420 in version 4) | A run with an `infraUp` step ends this long after the start of `infraUp`, instead of `observationSeconds` after the last step. `H` stays 150 s |
+| `repeatFailedTriggers` | missing (`intervalSeconds` 5, `deadlineSeconds` 60 in version 4) | After `infraUp`, repeat every `trigger` that failed between `infraDown` and `infraUp`, see step 7 below |
 
 The `workload` block: image `probe-service:0.3.0`, container `probe`, requests
 250m and 384Mi, limits 500m and 512Mi, readiness probe on
@@ -285,6 +290,7 @@ The structure of the file also decides which metrics are reported:
 | `trigger` | no | Command run after a successful commit |
 | `sourceCheck` | no | Command timed before every run. Its duration is stored in the meta file and used by no metric |
 | `release` | no | Command that stops the delivery component from acting on the workload. Run at the start of every run of every approach, see step 1 below |
+| `readyCheck` | no | Command polled before a repeated trigger until it exits 0, every `intervalSeconds`, within `deadlineSeconds`. Runs with the `triggerTimeoutSeconds` limit. Way C uses `tools/way-c-bus-ready.sh`, which passes when RabbitMQ has a Spring Cloud Bus queue with a consumer for every ready probe pod and for Config Server |
 | `infrastructure` | yes | Namespace and Deployment of every delivery component. Used for O1, O2, O5 and by `infraDown` |
 | `declared` | yes | Facts reported as O5 |
 
@@ -337,10 +343,10 @@ One run, with the step numbers of the plan:
 | 2 | `reset` of the approach, then `sourceCheck` if it has one | Campaign stops on a failed `reset` |
 | 3 | `kubectl apply -f` of every manifest, wait for the rollout, set `CONFIG_GATE_ENABLED`, wait for the rollout again | Campaign stops |
 | 4 | Settle: wait 100 s | |
-| 5 | `InvariantCheck`, the infrastructure Deployments up (versions 1 and 2: of all approaches; version 3: only of this approach, the others at 0 desired and 0 existing replicas), the same image id as in the first run, steady state | Campaign stops |
+| 5 | `InvariantCheck`, the database pod `data/postgres-0` with the condition `Ready`, the infrastructure Deployments up (versions 1 and 2: of all approaches; versions 3 and 4: only of this approach, the others at 0 desired and 0 existing replicas), the same image id as in the first run, steady state | Campaign stops |
 | 6 | Read the pod lists and the infrastructure state, start a new clock, the load and the resource sampler | |
-| 7 | Execute the steps of the scenario, the first one at 90 s | A failed core step stops the campaign. A failed `commit` makes the run INVALID. A failed `trigger` makes it INVALID unless the commit lies between `infraDown` and `infraUp` |
-| 8 | Keep the load until 150 s after the start of the last step | |
+| 7 | Execute the steps of the scenario, the first one at 90 s. With `repeatFailedTriggers` (version 4): right after `infraUp`, wait for `rollout status` of the approach's tools and for its `readyCheck`, then repeat each `trigger` that failed during the outage every 5 s until it exits 0 or 60 s have passed. The attempts are stored as `repeats` on the commit's step record | A failed core step stops the campaign, and so does a tool that does not report ready before the repeat. A failed `commit` makes the run INVALID. A failed `trigger` makes it INVALID unless the commit lies between `infraDown` and `infraUp`; under version 4 that commit also needs a successful repeat |
+| 8 | Keep the load until 150 s after the start of the last step, or, in version 4, until 420 s after the start of `infraUp` | |
 | 9 | Stop load and sampler, restore the infrastructure, read pod list and events, evaluate, save the four run files | Campaign stops after saving |
 
 Steady state means two snapshots of 60 requests each, taken 10 s apart, in which
@@ -535,6 +541,7 @@ a flag on a VALID run.
 | A failed request in `B` | `baseline: … failed requests` |
 | More than one version in `B` | `baseline: more than one version` |
 | `commit` with an exit code other than 0, a commit that did not run, or a `trigger` with an exit code other than 0 while the delivery components are up | `commit of … failed`, `commit … of the scenario did not run`, `trigger after the commit of … failed` |
+| Version 4: a `trigger` that failed during the outage and has no repeat with exit code 0 | `trigger after the commit of … failed during the outage and no repeat succeeded` |
 | A request that started more than 100 ms late | `schedule lag over 100 ms` |
 | More than 1 % of the scheduled requests without an observation | `… scheduled requests have no observation` |
 | An answer with a version that no payload declares. The `unconfiguredVersion` is accepted after `B` | `versions that no payload of the scenario declares` |
@@ -552,7 +559,7 @@ is not checked.
 | `NOT_RECOVERED` | R1 is censored (S2, S5) |
 | `LOST_UPDATE` | U4 is censored (S3) |
 | `UNCONFIGURED` | A pod answered the `unconfiguredVersion` after the baseline |
-| `TRIGGER_FAILED` | A `trigger` failed or timed out between `infraDown` and `infraUp` (S3) |
+| `TRIGGER_FAILED` | A `trigger` failed or timed out between `infraDown` and `infraUp` (S3). Under version 4 it stays set when the repeat succeeded |
 
 ## Re-evaluating a folder
 
@@ -647,7 +654,7 @@ flowchart LR
 | `Scenario` | Steps, payloads, gate and invalid versions of a scenario file, and which metrics it reports |
 | `Payload` | A `configVersion` and a `timeoutMs` |
 | `ApproachDescriptor` | The fields of an approach descriptor |
-| `DeliveryAdapter` | Interface between the core and an approach: deploy, reset, commit, trigger, sourceCheck, release, infrastructure, declared |
+| `DeliveryAdapter` | Interface between the core and an approach: deploy, reset, commit, trigger, sourceCheck, release, readyCheck, infrastructure, declared |
 | `CommandAdapter` | The one implementation: fills the placeholders and runs the commands of a descriptor |
 | `CommandRunner` | Runs one command and returns a `ChangeTrigger.Result`. Replaced by a fake in tests |
 | `ChangeTrigger` | Starts a child process and records start, end, exit code and output |

@@ -287,4 +287,34 @@ class InvariantCheckTest {
     private ObjectNode port() {
         return (ObjectNode) service.path("spec").path("ports").get(0);
     }
+
+    @Test
+    void a_database_pod_whose_condition_ready_is_true_is_no_difference() throws Exception {
+        assertEquals(List.of(), InvariantCheck.database(databasePod("True"), Fixtures.protocol()));
+    }
+
+    @Test
+    void a_running_database_pod_whose_condition_ready_is_false_is_a_difference() throws Exception {
+        assertEquals(List.of("database pod data/postgres-0 is not ready"),
+                InvariantCheck.database(databasePod("False"), Fixtures.protocol()));
+    }
+
+    @Test
+    void a_database_pod_without_conditions_is_a_difference() throws Exception {
+        ObjectNode pod = databasePod("True");
+        ((ObjectNode) pod.path("status")).remove("conditions");
+
+        assertEquals(List.of("database pod data/postgres-0 is not ready"),
+                InvariantCheck.database(pod, Fixtures.protocol()));
+    }
+
+    private static ObjectNode databasePod(String ready) {
+        ObjectNode pod = Fixtures.JSON.createObjectNode();
+        pod.putObject("metadata").put("namespace", "data").put("name", "postgres-0");
+        ObjectNode status = pod.putObject("status").put("phase", "Running");
+        ArrayNode conditions = status.putArray("conditions");
+        conditions.addObject().put("type", "PodScheduled").put("status", "True");
+        conditions.addObject().put("type", "Ready").put("status", ready);
+        return pod;
+    }
 }

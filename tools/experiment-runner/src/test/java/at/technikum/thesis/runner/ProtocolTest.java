@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -120,6 +121,50 @@ class ProtocolTest {
         assertTrue(versionThree.runScopedInfrastructure());
         assertEquals(Fixtures.protocolWith(tree -> tree.put("protocolVersion", 3)
                 .put("infrastructureScope", "run")), versionThree);
+    }
+
+    @Test
+    void protocol_version_four_differs_from_version_three_only_in_the_version_the_observation_after_infra_up_and_the_repeat_of_failed_triggers()
+            throws Exception {
+        Protocol versionFour = Fixtures.protocolV4();
+
+        assertEquals(List.of(), versionFour.problems());
+        assertEquals(Fixtures.protocolWith(tree -> {
+            tree.put("protocolVersion", 4).put("infrastructureScope", "run").put("observationSecondsAfterInfraUp", 420);
+            tree.putObject("repeatFailedTriggers").put("intervalSeconds", 5).put("deadlineSeconds", 60);
+        }), versionFour);
+    }
+
+    @Test
+    void versions_one_to_three_have_no_observation_after_infra_up_and_no_repeat_of_failed_triggers() throws Exception {
+        for (Protocol protocol : List.of(Fixtures.protocol(), Fixtures.protocolV2(), Fixtures.protocolV3())) {
+            assertNull(protocol.observationSecondsAfterInfraUp());
+            assertNull(protocol.repeatFailedTriggers());
+        }
+    }
+
+    @Test
+    void rejects_an_observation_after_infra_up_that_is_not_positive() throws Exception {
+        Protocol protocol = Fixtures.protocolWith(tree -> tree.put("observationSecondsAfterInfraUp", 0));
+
+        assertEquals(List.of("observationSecondsAfterInfraUp must be positive"), protocol.problems());
+    }
+
+    @Test
+    void rejects_a_repeat_of_failed_triggers_with_an_interval_of_zero() throws Exception {
+        Protocol protocol = Fixtures.protocolWith(tree -> tree.putObject("repeatFailedTriggers")
+                .put("intervalSeconds", 0).put("deadlineSeconds", 60));
+
+        assertEquals(List.of("repeatFailedTriggers.intervalSeconds must be positive"), protocol.problems());
+    }
+
+    @Test
+    void rejects_a_repeat_of_failed_triggers_whose_deadline_is_shorter_than_its_interval() throws Exception {
+        Protocol protocol = Fixtures.protocolWith(tree -> tree.putObject("repeatFailedTriggers")
+                .put("intervalSeconds", 5).put("deadlineSeconds", 4));
+
+        assertEquals(List.of("repeatFailedTriggers.deadlineSeconds must not be shorter than intervalSeconds"),
+                protocol.problems());
     }
 
     @Test

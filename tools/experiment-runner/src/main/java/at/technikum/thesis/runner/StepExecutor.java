@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public final class StepExecutor {
@@ -45,8 +47,11 @@ public final class StepExecutor {
                     throw new CampaignStopped("step " + index + " " + step.action() + " failed with exit code "
                             + record.exitCode() + ": " + record.output());
                 }
+                if (step.action() == Scenario.Action.INFRA_UP && protocol.repeatFailedTriggers() != null) {
+                    repeatFailedTriggers(records);
+                }
             }
-            double runEndAt = records.get(records.size() - 1).startedAt() + protocol.observationSeconds() * 1000.0;
+            double runEndAt = runEndAt(records);
             pacer.sleepUntil(clock, runEndAt);
             reached = new Timeline(List.copyOf(records), runEndAt);
             return reached;
@@ -77,6 +82,75 @@ public final class StepExecutor {
 
     public Timeline completed() {
         return completed;
+    }
+
+    private void repeatFailedTriggers(List<RunRecord.StepRecord> records) throws InterruptedException {
+        List<Integer> pending = new ArrayList<>();
+        boolean down = false;
+        for (int position = 0; position < records.size(); position++) {
+            RunRecord.StepRecord record = records.get(position);
+            if (record.action() == Scenario.Action.INFRA_DOWN) {
+                down = true;
+            } else if (record.action() == Scenario.Action.INFRA_UP) {
+                down = false;
+            } else if (down && record.action() == Scenario.Action.COMMIT && record.trigger() != null
+                    && record.trigger().exitCode() != 0) {
+                pending.add(position);
+            }
+        }
+        if (pending.isEmpty()) {
+            return;
+        }
+        for (ApproachDescriptor.Infrastructure target : List.copyOf(scaled)) {
+            ChangeTrigger.Result ready = cluster.rolloutStatus(target.namespace(), target.deployment(), clock);
+            if (ready.exitCode() != 0) {
+                throw new CampaignStopped(name(target) + " did not report ready before the repeated trigger: "
+                        + ready.output());
+            }
+            scaled.remove(target);
+        }
+        double intervalMillis = protocol.repeatFailedTriggers().intervalSeconds() * 1000.0;
+        double startedAt = pacer.now(clock);
+        double deadline = startedAt + protocol.repeatFailedTriggers().deadlineSeconds() * 1000.0;
+        String detail = null;
+        boolean ready = true;
+        Optional<ChangeTrigger.Result> check = adapter.readyCheck(clock);
+        if (check.isPresent()) {
+            while (check.get().exitCode() != 0 && check.get().startedAt() + intervalMillis <= deadline) {
+                pacer.sleepUntil(clock, check.get().startedAt() + intervalMillis);
+                check = adapter.readyCheck(clock);
+            }
+            ready = check.get().exitCode() == 0;
+            detail = ready
+                    ? String.format(Locale.ROOT, "ready check passed after %.0f ms", check.get().finishedAt() - startedAt)
+                    : "ready check did not pass within " + protocol.repeatFailedTriggers().deadlineSeconds() + " s";
+        }
+        for (int position : pending) {
+            RunRecord.StepRecord commit = records.get(position);
+            List<ChangeTrigger.Result> attempts = new ArrayList<>();
+            while (ready) {
+                ChangeTrigger.Result attempt = adapter.trigger(commit.payload(), clock).orElseThrow();
+                attempts.add(attempt);
+                if (attempt.exitCode() == 0 || attempt.startedAt() + intervalMillis > deadline) {
+                    break;
+                }
+                pacer.sleepUntil(clock, attempt.startedAt() + intervalMillis);
+            }
+            records.set(position, new RunRecord.StepRecord(commit.index(), commit.atSeconds(), commit.action(),
+                    commit.payload(), commit.startedAt(), commit.finishedAt(), commit.exitCode(), commit.output(),
+                    commit.trigger(), detail, List.copyOf(attempts)));
+        }
+    }
+
+    private double runEndAt(List<RunRecord.StepRecord> records) {
+        if (protocol.observationSecondsAfterInfraUp() != null) {
+            for (RunRecord.StepRecord record : records) {
+                if (record.action() == Scenario.Action.INFRA_UP) {
+                    return record.startedAt() + protocol.observationSecondsAfterInfraUp() * 1000.0;
+                }
+            }
+        }
+        return records.get(records.size() - 1).startedAt() + protocol.observationSeconds() * 1000.0;
     }
 
     public RunRecord.StepRecord execute(int index, Scenario.Step step) {

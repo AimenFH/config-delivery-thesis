@@ -46,13 +46,18 @@ public record Protocol(
         List<String> approaches,
         Workload workload,
         Database database,
-        String infrastructureScope
+        String infrastructureScope,
+        Integer observationSecondsAfterInfraUp,
+        RepeatFailedTriggers repeatFailedTriggers
 ) {
 
     public static final String SCOPE_ALL = "all";
     public static final String SCOPE_RUN = "run";
 
     private static final Pattern FILE_VERSION = Pattern.compile("protocol-v(\\d+)\\.json");
+
+    public record RepeatFailedTriggers(int intervalSeconds, int deadlineSeconds) {
+    }
 
     public record Database(
             String namespace,
@@ -201,6 +206,15 @@ public record Protocol(
         if (infrastructureScope != null && !SCOPE_ALL.equals(infrastructureScope)
                 && !SCOPE_RUN.equals(infrastructureScope)) {
             problems.add("infrastructureScope must be " + SCOPE_ALL + " or " + SCOPE_RUN);
+        }
+        if (observationSecondsAfterInfraUp != null) {
+            positive(problems, "observationSecondsAfterInfraUp", observationSecondsAfterInfraUp);
+        }
+        if (repeatFailedTriggers != null) {
+            positive(problems, "repeatFailedTriggers.intervalSeconds", repeatFailedTriggers.intervalSeconds());
+            if (repeatFailedTriggers.deadlineSeconds() < repeatFailedTriggers.intervalSeconds()) {
+                problems.add("repeatFailedTriggers.deadlineSeconds must not be shorter than intervalSeconds");
+            }
         }
         return problems;
     }

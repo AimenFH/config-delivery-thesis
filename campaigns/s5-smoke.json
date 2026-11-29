@@ -1,6 +1,6 @@
 {
   "name": "s5-smoke",
-  "protocol": "protocol/protocol-v3.json",
+  "protocol": "protocol/protocol-v4.json",
   "scenario": "scenarios/s5-bad-config-restart.json",
   "validRuns": 1,
   "maxBlocks": 1,

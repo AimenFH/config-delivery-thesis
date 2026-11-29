@@ -51,6 +51,7 @@ class EvaluatorTest {
     private static Evaluator s2;
     private static Evaluator s3;
     private static Evaluator s4;
+    private static Evaluator s3UnderProtocolFour;
 
     @BeforeAll
     static void readTheContracts() throws Exception {
@@ -65,6 +66,7 @@ class EvaluatorTest {
         s2 = new Evaluator(protocol, s2Scenario, approaches);
         s3Scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
         s3 = new Evaluator(protocol, s3Scenario, approaches);
+        s3UnderProtocolFour = new Evaluator(Fixtures.protocolV4(), s3Scenario, approaches);
         s4Scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s4-rapid-changes.json"));
         s4 = new Evaluator(protocol, s4Scenario, approaches);
     }
@@ -271,6 +273,36 @@ class EvaluatorTest {
         assertTrue(metrics.commitSucceeded());
         assertEquals(1, value(metrics, "U1"));
         assertEquals(215_982 - 212_000, value(metrics, "U4"));
+    }
+
+    @Test
+    void under_protocol_four_a_trigger_that_failed_during_the_outage_without_a_repeat_makes_the_run_invalid() {
+        RunMetrics metrics = s3UnderProtocolFour.evaluate(s3Run(s3Observations(true, true), failedTrigger(), null));
+
+        assertEquals(INVALID, metrics.verdict());
+        assertEquals(List.of("trigger after the commit of v2 failed during the outage and no repeat succeeded"),
+                metrics.invalidReasons());
+    }
+
+    @Test
+    void under_protocol_four_repeats_that_all_failed_make_the_run_invalid() {
+        RunMetrics metrics = s3UnderProtocolFour.evaluate(s3Run(s3Observations(true, true), failedTrigger(),
+                List.of(new ChangeTrigger.Result("busrefresh", 212_000, 212_300, 1, ""),
+                        new ChangeTrigger.Result("busrefresh", 217_000, 217_300, 1, ""))));
+
+        assertEquals(INVALID, metrics.verdict());
+        assertEquals(List.of("trigger after the commit of v2 failed during the outage and no repeat succeeded"),
+                metrics.invalidReasons());
+    }
+
+    @Test
+    void under_protocol_four_a_successful_repeat_keeps_the_run_valid_with_the_flag_TRIGGER_FAILED() {
+        RunMetrics metrics = s3UnderProtocolFour.evaluate(s3Run(s3Observations(true, true), failedTrigger(),
+                List.of(new ChangeTrigger.Result("busrefresh", 212_000, 212_300, 1, ""),
+                        new ChangeTrigger.Result("busrefresh", 217_000, 217_300, 0, ""))));
+
+        assertEquals(VALID, metrics.verdict(), metrics.invalidReasons().toString());
+        assertEquals(Set.of(TRIGGER_FAILED), metrics.flags());
     }
 
     @Test
@@ -1130,9 +1162,15 @@ class EvaluatorTest {
     }
 
     private static RunRecord s3Run(List<Observation> observations, ChangeTrigger.Result trigger) {
+        return s3Run(observations, trigger, null);
+    }
+
+    private static RunRecord s3Run(List<Observation> observations, ChangeTrigger.Result trigger,
+                                   List<ChangeTrigger.Result> repeats) {
         return TestRuns.run("run-s3", "way-c", "s3-infra-outage", 1, 1, 1, List.of(
                         step(0, 0, Scenario.Action.INFRA_DOWN, 90_000, 90_500),
-                        commit(1, 30, V2, 120_000, 120_100, 0, trigger),
+                        new RunRecord.StepRecord(1, 30, Scenario.Action.COMMIT, V2, 120_000, 120_100, 0, "", trigger,
+                                null, repeats),
                         step(2, 60, Scenario.Action.DELETE_POD, 150_000, 150_300),
                         step(3, 120, Scenario.Action.INFRA_UP, 210_000, 212_000)),
                 observations, samples(0, 360_000), 360_000);

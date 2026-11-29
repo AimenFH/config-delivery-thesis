@@ -171,6 +171,11 @@ public final class Evaluator implements RunJudge {
                 problems.add(String.format(Locale.ROOT, "trigger after the commit of %s failed with exit code %d",
                         version, commit.trigger().exitCode()));
             }
+            if (protocol.repeatFailedTriggers() != null && triggerFailed(commit) && duringOutage(record, commit)
+                    && (commit.repeats() == null || commit.repeats().stream().noneMatch(r -> r.exitCode() == 0))) {
+                problems.add(String.format(Locale.ROOT,
+                        "trigger after the commit of %s failed during the outage and no repeat succeeded", version));
+            }
         }
         for (long missing = commits.size() + 1; missing <= scenarioCommits(); missing++) {
             problems.add(String.format(Locale.ROOT, "commit %d of the scenario did not run", missing));

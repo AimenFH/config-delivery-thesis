@@ -38,8 +38,15 @@ public record RunRecord(
             int exitCode,
             String output,
             ChangeTrigger.Result trigger,
-            String detail
+            String detail,
+            List<ChangeTrigger.Result> repeats
     ) {
+
+        public StepRecord(int index, int atSeconds, Scenario.Action action, Payload payload, double startedAt,
+                          double finishedAt, int exitCode, String output, ChangeTrigger.Result trigger,
+                          String detail) {
+            this(index, atSeconds, action, payload, startedAt, finishedAt, exitCode, output, trigger, detail, null);
+        }
 
         @JsonIgnore
         public Double t0() {

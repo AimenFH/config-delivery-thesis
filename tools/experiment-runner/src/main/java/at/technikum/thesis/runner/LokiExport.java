@@ -137,6 +137,15 @@ public final class LokiExport {
                 trigger.put("atMs", round(step.trigger().startedAt()));
                 steps.add(new Entry(nanos(record, step.trigger().startedAt()), trigger.toString()));
             }
+            for (ChangeTrigger.Result repeat : step.repeats() == null ? List.<ChangeTrigger.Result>of() : step.repeats()) {
+                ObjectNode repeatLine = JSON.createObjectNode();
+                repeatLine.put("step", "repeatTrigger");
+                repeatLine.put("index", step.index());
+                repeatLine.put("exitCode", repeat.exitCode());
+                repeatLine.put("durationMs", round(repeat.finishedAt() - repeat.startedAt()));
+                repeatLine.put("atMs", round(repeat.startedAt()));
+                steps.add(new Entry(nanos(record, repeat.startedAt()), repeatLine.toString()));
+            }
         }
         steps.sort(Comparator.comparingLong(Entry::timestampNanos));
 

@@ -136,6 +136,26 @@ class LokiExportTest {
     }
 
     @Test
+    void every_repeated_trigger_is_an_entry_at_its_start_time_with_the_index_of_its_commit() throws Exception {
+        RunRecord record = TestRuns.run("run-s3", "way-c", "s3-infra-outage", 1, 1, 1, List.of(
+                        step(0, 0, Scenario.Action.INFRA_DOWN, 90_000, 90_500),
+                        new RunRecord.StepRecord(1, 30, Scenario.Action.COMMIT, new Payload("v2", "1000"), 120_000,
+                                121_900, 0, "", new ChangeTrigger.Result("busrefresh", 121_900, 136_940, 124, "timed out"),
+                                null, List.of(new ChangeTrigger.Result("busrefresh", 212_000, 212_400, 1, ""),
+                                        new ChangeTrigger.Result("busrefresh", 217_000, 219_500, 0, ""))),
+                        step(2, 60, Scenario.Action.DELETE_POD, 150_000, 150_100),
+                        step(3, 120, Scenario.Action.INFRA_UP, 210_000, 210_110)),
+                cleanS1(), samples(0, 630_000), 630_000);
+
+        List<LokiExport.Entry> steps = LokiExport.streams(record).get(1).entries();
+
+        assertEquals(List.of("infraDown", "commit", "trigger", "deletePod", "infraUp", "repeatTrigger", "repeatTrigger"),
+                steps.stream().map(entry -> json(entry.line()).get("step").asText()).toList());
+        assertEquals("{\"step\":\"repeatTrigger\",\"index\":1,\"exitCode\":0,\"durationMs\":2500.0,\"atMs\":217000.0}",
+                steps.get(6).line());
+    }
+
+    @Test
     void the_run_entry_names_the_run_and_its_time_range() {
         LokiExport.Entry run = LokiExport.streams(TestRuns.s1(cleanS1())).get(2).entries().get(0);
 

@@ -130,14 +130,15 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 
 - Does: the only interface between the core and an approach.
 - In and out: `deploy`, `reset`, `commit(payload)`, `trigger(payload)`,
-  `sourceCheck`, `infrastructure`, `declared`. Every command returns a
-  `ChangeTrigger.Result` with times and exit code.
+  `sourceCheck`, `release`, `readyCheck`, `infrastructure`, `declared`. Every
+  command returns a `ChangeTrigger.Result` with times and exit code.
 - Plan: "The adapter contract".
 - Easy to get wrong: a failing command does not throw. The caller decides what an
   exit code means: `Campaign` stops on a failed `reset` or `deploy`, the evaluator
   marks a run INVALID on a failed `commit`. A failed `trigger` makes the run
   INVALID while the delivery components are up. Between `infraDown` and `infraUp`
-  it sets the flag `TRIGGER_FAILED`.
+  it sets the flag `TRIGGER_FAILED`; under protocol version 4 the run is also
+  INVALID when no repeat of that trigger after `infraUp` succeeded.
 
 #### `CommandAdapter`
 
@@ -230,7 +231,9 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 - Easy to get wrong: values are compared as text. `250m` in the protocol does not
   match `0.25` in a manifest. Only pods in phase `Running` are counted. The rule
   "same image id as in the first run" is in `Campaign.checkInvariants`, which
-  calls `InvariantCheck.imageIds`.
+  calls `InvariantCheck.imageIds`. `InvariantCheck.database` checks the pod
+  `data/postgres-0` for the condition `Ready`; phase `Running` alone is not
+  enough, because a starting database is already running.
 
 #### `Fingerprint`
 
@@ -245,16 +248,24 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 #### `StepExecutor`
 
 - Does: executes the steps of a scenario at their offsets, keeps the load running
-  for 150 s after the last step, then stops the measurement and restores the
-  infrastructure.
+  for 150 s after the last step (under protocol version 4: 420 s after `infraUp`
+  when there is one), then stops the measurement and restores the
+  infrastructure. Under version 4 it also repeats a failed trigger after
+  `infraUp`, see `repeatFailedTriggers`.
 - In and out: `run(scenario, stopMeasurement)` gives a `Timeline` with one
   `StepRecord` per step and `runEndAt`.
 - Plan: "Scenarios", "Procedure for one run" steps 7 and 8.
 - Easy to get wrong: steps run one after the other. A step that is late because
   the one before it took long is not skipped, it starts as soon as the earlier
-  one returns. `runEndAt` is the start of the last step plus 150 s. A failed
-  `commit` is recorded and the run goes on. A failed core step throws
-  `CampaignStopped`. The `trigger` runs only after a commit with exit code 0.
+  one returns. `runEndAt` is the start of the last step plus 150 s, or under
+  version 4 the start of `infraUp` plus 420 s. A failed `commit` is recorded and
+  the run goes on. A failed core step throws `CampaignStopped`. The `trigger`
+  runs only after a commit with exit code 0. A repeat replaces the commit's
+  `StepRecord` with a copy that holds the attempts in `repeats` and the outcome
+  of the `readyCheck` in `detail`; it never adds a step, so the run end does not
+  move. The next attempt starts `intervalSeconds` after the start of the last
+  one, and none starts after the deadline: with 5 s and 60 s that is at most 13
+  attempts.
 
 #### `Pacer`
 

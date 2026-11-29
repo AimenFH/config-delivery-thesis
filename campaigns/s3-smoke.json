@@ -1,6 +1,6 @@
 {
   "name": "s3-smoke",
-  "protocol": "protocol/protocol-v3.json",
+  "protocol": "protocol/protocol-v4.json",
   "scenario": "scenarios/s3-infra-outage.json",
   "validRuns": 1,
   "maxBlocks": 1,

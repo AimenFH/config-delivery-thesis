@@ -235,6 +235,7 @@ public final class Campaign {
             pods = cluster.workloadPodsJson(clock);
             differences = new ArrayList<>(InvariantCheck.check(deployment, service, pods, protocol,
                     loaded.scenario().gate()));
+            differences.addAll(InvariantCheck.database(cluster.databasePodJson(clock), protocol));
             differences.addAll(loaded.protocol().runScopedInfrastructure()
                     ? infrastructureOfOneApproach(adapter, clock)
                     : infrastructureDown(clock));

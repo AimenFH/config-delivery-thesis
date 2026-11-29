@@ -1943,8 +1943,8 @@ keep the behaviour of versions 1 to 3 when missing:
 1. `observationSecondsAfterInfraUp`: 420. A run with an `infraUp` step ends 420 s
    after that step; every other run ends `observationSeconds`, 150 s, after its
    last step. Phase H stays 150 s.
-2. `repeatFailedTriggers` with `repeatIntervalSeconds` 5 and
-   `repeatDeadlineSeconds` 60. After `infraUp`, the runner waits for the rollout
+2. `repeatFailedTriggers` with `intervalSeconds` 5 and `deadlineSeconds` 60.
+   After `infraUp`, the runner waits for the rollout
    of the Way's tools and for the optional `readyCheck` command of its
    descriptor, then repeats every trigger that failed during the outage until
    it succeeds or the deadline in wall time has passed. The attempts are kept as
@@ -1953,7 +1953,8 @@ keep the behaviour of versions 1 to 3 when missing:
    failed during the outage and has no successful repeat makes the run INVALID;
    `TRIGGER_FAILED` stays a flag.
 3. Before the load, the invariant check requires the condition `Ready` on the
-   pod `postgres-0`.
+   pod `postgres-0`. This check of the instrument runs under every protocol
+   version, because it changes no measurement.
 
 Way C's descriptor gets a `readyCheck` that passes when RabbitMQ lists a
 consumer for every probe pod. The core runs it as a command and knows nothing
@@ -1963,8 +1964,13 @@ corrected inside version 4 before it is frozen.
 
 **Cost.** An S3 run grows from 360 s to 630 s, about 2.5 hours more for the full
 campaigns. Smoke results of versions 1 to 3 are not comparable for S3. The
-evaluator and the step executor get new rules with their own tests. None of it
-is built yet.
+evaluator and the step executor get new rules with their own tests.
+
+**Update 2026-11-29.** Built test first, see
+[journal entry 16](../document/journal/16-protocol-version-4-built.md). The
+runner has 606 tests. Re-evaluating the smoke folders of 28 and 29 November with
+the new jar gives byte-identical `runs.csv` and `summary.csv`, so versions 1 to
+3 behave as before. The three hardened descriptors are not in version 4 yet.
 
 ---
 

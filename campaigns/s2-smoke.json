@@ -1,6 +1,6 @@
 {
   "name": "s2-smoke",
-  "protocol": "protocol/protocol-v3.json",
+  "protocol": "protocol/protocol-v4.json",
   "scenario": "scenarios/s2-invalid-config.json",
   "validRuns": 1,
   "maxBlocks": 1,

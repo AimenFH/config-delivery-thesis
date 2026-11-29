@@ -100,9 +100,9 @@ class ApproachDescriptorTest {
                 "argocd.argoproj.io/refresh=normal", "--overwrite"), descriptor.trigger());
         assertEquals(List.of("bash", "-c", "git -C \"${CONFIG_REPO_WAY_D:-$HOME/config-repo-way-d}\" "
                 + "ls-remote -q --exit-code origin refs/heads/way-d"), descriptor.sourceCheck());
-        assertEquals(List.of(new ApproachDescriptor.Infrastructure("platform", "argocd-application-controller"),
+        assertEquals(List.of(new ApproachDescriptor.Infrastructure("platform", "argocd-redis"),
                 new ApproachDescriptor.Infrastructure("platform", "argocd-repo-server"),
-                new ApproachDescriptor.Infrastructure("platform", "argocd-redis")), descriptor.infrastructure());
+                new ApproachDescriptor.Infrastructure("platform", "argocd-application-controller")), descriptor.infrastructure());
         assertEquals(new ApproachDescriptor.Declared(List.of("Argo CD application controller",
                 "Argo CD repo server", "Redis"), 2, true, "none, values read at process start"),
                 descriptor.declared());
@@ -121,12 +121,30 @@ class ApproachDescriptorTest {
     }
 
     @Test
+    void only_way_c_has_a_ready_check_and_it_points_to_a_script_of_the_repository() throws Exception {
+        List<String> check = ApproachDescriptor.read(WAY_C).readyCheck();
+
+        assertEquals("bash", check.get(0));
+        assertEquals(true, Files.isRegularFile(Fixtures.ROOT.resolve(check.get(1))));
+        assertNull(ApproachDescriptor.read(WAY_A).readyCheck());
+        assertNull(ApproachDescriptor.read(WAY_B).readyCheck());
+        assertNull(ApproachDescriptor.read(WAY_D).readyCheck());
+    }
+
+    @Test
+    void way_d_lists_redis_and_the_repo_server_before_the_application_controller() throws Exception {
+        assertEquals(List.of("argocd-redis", "argocd-repo-server", "argocd-application-controller"),
+                ApproachDescriptor.read(WAY_D).infrastructure().stream()
+                        .map(ApproachDescriptor.Infrastructure::deployment).toList());
+    }
+
+    @Test
     void theSchemaHasNoPlaceForTimingRateReplicasOrValidity() {
         Set<String> fields = Arrays.stream(ApproachDescriptor.class.getRecordComponents())
                 .map(RecordComponent::getName).collect(Collectors.toSet());
 
         assertEquals(Set.of("name", "title", "manifests", "reset", "commit", "trigger", "sourceCheck",
-                "release", "infrastructure", "declared"), fields);
+                "release", "infrastructure", "declared", "readyCheck"), fields);
     }
 
     @Test
@@ -172,6 +190,14 @@ class ApproachDescriptorTest {
 
         assertEquals(List.of("kubectl", "delete", "application", "way-d"), descriptor.release());
         assertEquals(List.of(), descriptor.problems());
+    }
+
+    @Test
+    void an_empty_ready_check_is_rejected() throws Exception {
+        ApproachDescriptor descriptor = Fixtures.changed(WAY_C, ApproachDescriptor.class,
+                tree -> tree.putArray("readyCheck"));
+
+        assertEquals(List.of("readyCheck is empty"), descriptor.problems());
     }
 
     @Test

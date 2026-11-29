@@ -157,6 +157,42 @@ class CommandAdapterTest {
     }
 
     @Test
+    void the_ready_check_runs_its_command_as_written_with_the_trigger_timeout_of_the_protocol() throws Exception {
+        List<String> calls = new ArrayList<>();
+        CommandRunner recording = new CommandRunner() {
+            @Override
+            public ChangeTrigger.Result run(List<String> argv, RunnerClock usedClock) {
+                calls.add("no timeout: " + String.join(" ", argv));
+                return new ChangeTrigger.Result(String.join(" ", argv), 10, 25, 0, "done");
+            }
+
+            @Override
+            public ChangeTrigger.Result run(List<String> argv, RunnerClock usedClock, long timeoutMillis) {
+                calls.add(timeoutMillis + " ms: " + String.join(" ", argv));
+                return new ChangeTrigger.Result(String.join(" ", argv), 10, 25, 3, "done");
+            }
+        };
+        ApproachDescriptor wayC = descriptor("way-c");
+        ApproachDescriptor withCheck = new ApproachDescriptor(wayC.name(), wayC.title(), wayC.manifests(),
+                wayC.reset(), wayC.commit(), wayC.trigger(), wayC.sourceCheck(), wayC.release(),
+                wayC.infrastructure(), wayC.declared(), List.of("bash", "check.sh", "{version}"));
+
+        Optional<ChangeTrigger.Result> check = new CommandAdapter(withCheck, Fixtures.protocol(), recording)
+                .readyCheck(clock);
+
+        assertEquals(List.of("15000 ms: bash check.sh {version}"), calls);
+        assertEquals(3, check.orElseThrow().exitCode());
+    }
+
+    @Test
+    void an_approach_without_a_ready_check_runs_none() throws Exception {
+        Optional<ChangeTrigger.Result> check = adapter("way-a").readyCheck(clock);
+
+        assertEquals(Optional.empty(), check);
+        assertEquals(List.of(), commands);
+    }
+
+    @Test
     void nameInfrastructureAndDeclaredComeFromTheDescriptor() throws Exception {
         CommandAdapter adapter = adapter("way-c");
 

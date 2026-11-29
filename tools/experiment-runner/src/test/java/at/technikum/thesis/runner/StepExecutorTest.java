@@ -509,8 +509,130 @@ class StepExecutorTest {
         return names;
     }
 
+    @Test
+    void under_protocol_four_s3_ends_420_s_after_infra_up() throws Exception {
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        assertEquals(210_000.0, timeline.steps().get(3).startedAt());
+        assertEquals(630_000, timeline.runEndAt());
+        assertTrue(log.contains("wait 420000 until 630000"), log.toString());
+    }
+
+    @Test
+    void under_protocol_four_a_run_without_infra_up_still_ends_150_s_after_its_last_step() throws Exception {
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s2-invalid-config.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        assertEquals(210_000.0, timeline.steps().get(1).startedAt());
+        assertEquals(360_000, timeline.runEndAt());
+    }
+
+    @Test
+    void under_protocol_four_a_trigger_that_failed_during_the_outage_is_repeated_after_infra_up_until_it_succeeds()
+            throws Exception {
+        adapter.triggerExitCodeOfCall = call -> call < 2 ? 1 : 0;
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        List<ChangeTrigger.Result> repeats = timeline.steps().get(1).repeats();
+        assertEquals(List.of(1, 0), repeats.stream().map(ChangeTrigger.Result::exitCode).toList());
+        assertEquals(List.of(210_000.0, 215_000.0), repeats.stream().map(ChangeTrigger.Result::startedAt).toList());
+        assertEquals(List.of(SCALE_SERVER_BACK, SCALE_RABBIT_BACK, READY_SERVER, READY_RABBIT,
+                "approach trigger v2 1000", "wait 4960 until 215000", "approach trigger v2 1000",
+                "wait 414960 until 630000", "measurement stopped"),
+                log.subList(log.indexOf(SCALE_SERVER_BACK), log.size()));
+        assertEquals(630_000, timeline.runEndAt());
+    }
+
+    @Test
+    void under_protocol_four_a_trigger_that_succeeded_during_the_outage_is_not_repeated() throws Exception {
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        assertNull(timeline.steps().get(1).repeats());
+        assertEquals(List.of(SCALE_SERVER_BACK, SCALE_RABBIT_BACK, "wait 420000 until 630000", "measurement stopped",
+                READY_SERVER, READY_RABBIT), log.subList(log.indexOf(SCALE_SERVER_BACK), log.size()));
+    }
+
+    @Test
+    void under_protocol_three_a_trigger_that_failed_during_the_outage_is_not_repeated() throws Exception {
+        adapter.triggerExitCode = 1;
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV3()).run(scenario, stopMeasurement);
+
+        assertNull(timeline.steps().get(1).repeats());
+        assertEquals(1, log.stream().filter(line -> line.equals("approach trigger v2 1000")).count());
+    }
+
+    @Test
+    void the_repeat_waits_for_the_ready_check_of_the_approach_and_polls_it_at_the_interval() throws Exception {
+        adapter.triggerExitCode = 1;
+        adapter.triggerExitCodeOfCall = call -> call == 0 ? 1 : 0;
+        adapter.hasReadyCheck = true;
+        adapter.readyCheckExitCodeOfCall = call -> call == 0 ? 1 : 0;
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        assertEquals(List.of(READY_SERVER, READY_RABBIT, "approach readyCheck", "wait 4800 until 215000",
+                "approach readyCheck", "approach trigger v2 1000"),
+                log.subList(log.indexOf(READY_SERVER), log.lastIndexOf("approach trigger v2 1000") + 1));
+        assertEquals(215_200.0, timeline.steps().get(1).repeats().get(0).startedAt());
+        assertEquals("ready check passed after 5200 ms", timeline.steps().get(1).detail());
+    }
+
+    @Test
+    void a_ready_check_that_never_passes_leaves_the_trigger_unrepeated_and_says_so() throws Exception {
+        adapter.triggerExitCode = 1;
+        adapter.hasReadyCheck = true;
+        adapter.readyCheckExitCodeOfCall = call -> 1;
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        assertEquals(13, adapter.readyCheckCalls);
+        assertEquals(List.of(), timeline.steps().get(1).repeats());
+        assertEquals("ready check did not pass within 60 s", timeline.steps().get(1).detail());
+        assertEquals(1, log.stream().filter(line -> line.equals("approach trigger v2 1000")).count());
+    }
+
+    @Test
+    void the_repeats_stop_once_the_deadline_has_passed() throws Exception {
+        adapter.triggerExitCode = 1;
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
+
+        List<ChangeTrigger.Result> repeats = timeline.steps().get(1).repeats();
+        assertEquals(13, repeats.size());
+        assertEquals(270_000.0, repeats.get(12).startedAt());
+        assertEquals(630_000, timeline.runEndAt());
+    }
+
+    @Test
+    void a_tool_that_does_not_report_ready_before_the_repeat_stops_the_campaign() throws Exception {
+        adapter.triggerExitCode = 1;
+        kubectl.fails = command -> command.contains("rollout status deployment/config-server");
+        Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
+
+        CampaignStopped stopped = assertThrows(CampaignStopped.class,
+                () -> executor(Fixtures.protocolV4()).run(scenario, stopMeasurement));
+
+        assertTrue(stopped.getMessage().contains("platform/config-server did not report ready before the repeated trigger"),
+                stopped.getMessage());
+    }
+
     private StepExecutor executor() throws Exception {
-        Protocol protocol = Fixtures.protocol();
+        return executor(Fixtures.protocol());
+    }
+
+    private StepExecutor executor(Protocol protocol) {
         return new StepExecutor(protocol, new ClusterControl(protocol, kubectl, probe, time), adapter, time, clock);
     }
 }

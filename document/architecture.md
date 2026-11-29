@@ -421,7 +421,9 @@ by hand are in the [Way D runbook](runbook-way-d.md).
 ## Protocol version 4 and the hardened profile
 
 Designed on 2026-11-29 and reviewed the same day for the code structure and for
-Kubernetes. Not built yet. The reasons are in two decisions:
+Kubernetes. The measurement part, the first two subsections below, is built
+([journal entry 16](journal/16-protocol-version-4-built.md)); the hardened
+variants are not built yet. The reasons are in two decisions:
 [protocol version 4](../docs/DECISIONS.md#2026-11-29-protocol-version-4-observes-s3-for-420-s-after-infraup-and-repeats-a-trigger-that-failed-in-the-outage)
 and [the hardened profile](../docs/DECISIONS.md#2026-11-29-every-way-is-measured-in-a-default-and-a-hardened-profile).
 The work plan is in [journal entry 15](journal/15-final-plan-and-design-review.md).

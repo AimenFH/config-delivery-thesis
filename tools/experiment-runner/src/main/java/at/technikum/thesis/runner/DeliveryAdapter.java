@@ -19,6 +19,8 @@ public interface DeliveryAdapter {
 
     Optional<ChangeTrigger.Result> release(RunnerClock clock);
 
+    Optional<ChangeTrigger.Result> readyCheck(RunnerClock clock);
+
     List<ApproachDescriptor.Infrastructure> infrastructure();
 
     ApproachDescriptor.Declared declared();

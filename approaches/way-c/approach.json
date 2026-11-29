@@ -7,6 +7,7 @@
   "trigger": ["kubectl", "-n", "platform", "exec", "deploy/config-server", "--",
               "curl", "-sf", "-X", "POST", "localhost:8888/actuator/busrefresh"],
   "sourceCheck": ["bash", "-c", "git -C \"${CONFIG_REPO:-$HOME/config-repo}\" ls-remote -q origin HEAD"],
+  "readyCheck": ["bash", "tools/way-c-bus-ready.sh"],
   "infrastructure": [
     {"namespace": "platform", "deployment": "config-server"},
     {"namespace": "platform", "deployment": "rabbitmq"}

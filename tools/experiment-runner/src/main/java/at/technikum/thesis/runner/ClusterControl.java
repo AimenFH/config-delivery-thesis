@@ -112,6 +112,10 @@ public final class ClusterControl {
         return getJson(clock, namespace, "deployment", deployment);
     }
 
+    public JsonNode databasePodJson(RunnerClock clock) {
+        return getJson(clock, protocol.database().namespace(), "pod", protocol.database().pod());
+    }
+
     public JsonNode serviceJson(RunnerClock clock) {
         return getJson(clock, protocol.namespace(), "service", protocol.service());
     }

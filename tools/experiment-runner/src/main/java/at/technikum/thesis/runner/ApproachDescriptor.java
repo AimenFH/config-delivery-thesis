@@ -18,8 +18,15 @@ public record ApproachDescriptor(
         List<String> sourceCheck,
         List<String> release,
         List<Infrastructure> infrastructure,
-        Declared declared
+        Declared declared,
+        List<String> readyCheck
 ) {
+
+    public ApproachDescriptor(String name, String title, List<String> manifests, List<String> reset,
+                              List<String> commit, List<String> trigger, List<String> sourceCheck,
+                              List<String> release, List<Infrastructure> infrastructure, Declared declared) {
+        this(name, title, manifests, reset, commit, trigger, sourceCheck, release, infrastructure, declared, null);
+    }
 
     public record Infrastructure(String namespace, String deployment) {
     }
@@ -71,6 +78,9 @@ public record ApproachDescriptor(
         }
         if (release != null && release.isEmpty()) {
             problems.add("release is empty");
+        }
+        if (readyCheck != null && readyCheck.isEmpty()) {
+            problems.add("readyCheck is empty");
         }
         if (infrastructure == null || infrastructure.isEmpty()) {
             problems.add("infrastructure is empty");

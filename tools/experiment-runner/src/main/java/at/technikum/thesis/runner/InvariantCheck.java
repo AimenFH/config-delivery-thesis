@@ -86,6 +86,16 @@ public final class InvariantCheck {
         return differences;
     }
 
+    public static List<String> database(JsonNode pod, Protocol protocol) {
+        for (JsonNode condition : pod.path("status").path("conditions")) {
+            if ("Ready".equals(condition.path("type").asText()) && "True".equals(condition.path("status").asText())) {
+                return List.of();
+            }
+        }
+        return List.of("database pod " + protocol.database().namespace() + "/" + protocol.database().pod()
+                + " is not ready");
+    }
+
     public static Set<String> imageIds(JsonNode pods, Protocol protocol) {
         Set<String> imageIds = new LinkedHashSet<>();
         for (JsonNode pod : running(pods)) {

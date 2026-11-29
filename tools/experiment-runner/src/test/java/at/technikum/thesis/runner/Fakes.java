@@ -94,6 +94,7 @@ final class Fakes {
         };
         double scaleMillis = 0;
         boolean setEnvApplies = true;
+        String databaseReady = "True";
 
         Kubectl(List<String> log, VirtualTime time) {
             this.log = log;
@@ -133,6 +134,12 @@ final class Fakes {
             if (command.equals("kubectl -n thesis get pods -l app=probe-service -o json")
                     || command.equals("kubectl -n thesis get pods -o json")) {
                 return pods.toString();
+            }
+            if (argv.get(3).equals("get") && argv.get(4).equals("pod")) {
+                ObjectNode pod = pod(namespace, argv.get(5), "thesis-control-plane", "postgres", "sha256:postgres");
+                ((ObjectNode) pod.path("status")).putArray("conditions").addObject()
+                        .put("type", "Ready").put("status", databaseReady);
+                return pod.toString();
             }
             if (argv.get(3).equals("get") && argv.get(4).equals("pods")) {
                 return list(pod(namespace, "infra-pod-1", "thesis-worker2", "infra", "sha256:infra"));
@@ -208,6 +215,12 @@ final class Fakes {
         int resetExitCode = 0;
         int deployExitCode = 0;
         int triggerExitCode = 0;
+        java.util.function.IntUnaryOperator triggerExitCodeOfCall = null;
+        int triggerCalls = 0;
+        boolean hasReadyCheck = false;
+        java.util.function.IntUnaryOperator readyCheckExitCodeOfCall = call -> 0;
+        int readyCheckCalls = 0;
+        double readyCheckMillis = 200;
         int sourceCheckExitCode = 0;
         int releaseExitCode = 0;
         Function<Payload, Integer> commitExitCode = payload -> 0;
@@ -254,8 +267,21 @@ final class Fakes {
             if (!hasTrigger) {
                 return Optional.empty();
             }
+            int exitCode = triggerExitCodeOfCall == null ? triggerExitCode
+                    : triggerExitCodeOfCall.applyAsInt(triggerCalls);
+            triggerCalls++;
             return Optional.of(result("trigger " + payload.configVersion() + " " + payload.timeoutMs(), clock,
-                    triggerMillis, triggerExitCode));
+                    triggerMillis, exitCode));
+        }
+
+        @Override
+        public Optional<ChangeTrigger.Result> readyCheck(RunnerClock clock) {
+            if (!hasReadyCheck) {
+                return Optional.empty();
+            }
+            int exitCode = readyCheckExitCodeOfCall.applyAsInt(readyCheckCalls);
+            readyCheckCalls++;
+            return Optional.of(result("readyCheck", clock, readyCheckMillis, exitCode));
         }
 
         @Override

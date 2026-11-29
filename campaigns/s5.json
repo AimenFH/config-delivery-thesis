@@ -1,6 +1,6 @@
 {
   "name": "s5",
-  "protocol": "protocol/protocol-v3.json",
+  "protocol": "protocol/protocol-v4.json",
   "scenario": "scenarios/s5-bad-config-restart.json",
   "validRuns": 10,
   "maxBlocks": 25,

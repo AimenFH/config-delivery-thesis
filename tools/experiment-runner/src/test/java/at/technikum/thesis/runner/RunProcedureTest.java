@@ -61,6 +61,7 @@ class RunProcedureTest {
                 GET_DEPLOYMENT,
                 GET_SERVICE,
                 GET_WORKLOAD_PODS,
+                "$ kubectl -n data get pod postgres-0 -o json",
                 GET_SERVER,
                 GET_RABBIT,
                 "probe 60",

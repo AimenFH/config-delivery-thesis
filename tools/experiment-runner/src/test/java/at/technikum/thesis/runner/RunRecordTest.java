@@ -27,6 +27,29 @@ class RunRecordTest {
     }
 
     @Test
+    void the_repeated_triggers_of_a_commit_survive_writing_and_reading() throws Exception {
+        RunRecord.StepRecord commit = new RunRecord.StepRecord(1, 30, COMMIT, new Payload("v2", "1000"), 120_000,
+                120_100, 0, "", new ChangeTrigger.Result("busrefresh", 120_100, 135_100, 124, "timed out"),
+                "ready check passed after 5200 ms",
+                List.of(new ChangeTrigger.Result("busrefresh", 215_200, 215_500, 0, "")));
+        RunRecord record = record(List.of(commit));
+
+        RunRecord read = Fixtures.JSON.readValue(Fixtures.JSON.writeValueAsString(record), RunRecord.class);
+
+        assertEquals(List.of(new ChangeTrigger.Result("busrefresh", 215_200, 215_500, 0, "")),
+                read.steps().get(0).repeats());
+        assertEquals("ready check passed after 5200 ms", read.steps().get(0).detail());
+    }
+
+    @Test
+    void a_step_record_written_before_protocol_four_reads_without_repeats() throws Exception {
+        String old = "{\"index\":0,\"atSeconds\":0,\"action\":\"commit\",\"payload\":null,\"startedAt\":1.0,"
+                + "\"finishedAt\":2.0,\"exitCode\":0,\"output\":\"\",\"trigger\":null,\"detail\":null}";
+
+        assertNull(Fixtures.JSON.readValue(old, RunRecord.StepRecord.class).repeats());
+    }
+
+    @Test
     void theConvenienceMethodsAreNotWritten() throws Exception {
         JsonNode tree = Fixtures.JSON.valueToTree(record(List.of(
                 step(0, 0, COMMIT, new Payload("v2", "1000"), 90_000, 90_120, 0))));

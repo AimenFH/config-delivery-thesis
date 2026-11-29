@@ -413,6 +413,16 @@ class CampaignTest {
     }
 
     @Test
+    void a_database_pod_that_is_not_ready_stops_the_campaign_with_1_before_the_load() throws Exception {
+        Fakes.World world = world("s1-valid-change", 1, 1, 4);
+        world.kubectl.databaseReady = "False";
+
+        assertEquals(1, world.campaign().run());
+        assertTrue(world.log.contains("$ kubectl -n data get pod postgres-0 -o json"));
+        assertFalse(world.log.contains("load start"));
+    }
+
+    @Test
     void invariants_that_cannot_be_read_stop_the_campaign_with_1() throws Exception {
         Fakes.World world = world("s1-valid-change", 1, 1, 4);
         world.kubectl.fails = command -> command.contains("get service");
@@ -531,14 +541,15 @@ class CampaignTest {
         List<String> run = world.logFrom(DELETE);
         int invariants = run.indexOf("$ kubectl -n thesis get pods -l app=probe-service -o json");
         assertEquals(List.of(
+                "$ kubectl -n data get pod postgres-0 -o json",
                 "$ kubectl -n platform get deployment reloader-reloader -o json",
                 "$ kubectl -n platform get deployment config-watcher -o json",
                 "$ kubectl -n platform get deployment config-server -o json",
                 "$ kubectl -n platform get deployment rabbitmq -o json",
-                "$ kubectl -n platform get deployment argocd-application-controller -o json",
-                "$ kubectl -n platform get deployment argocd-repo-server -o json",
                 "$ kubectl -n platform get deployment argocd-redis -o json",
-                "probe 60"), run.subList(invariants + 1, invariants + 9));
+                "$ kubectl -n platform get deployment argocd-repo-server -o json",
+                "$ kubectl -n platform get deployment argocd-application-controller -o json",
+                "probe 60"), run.subList(invariants + 1, invariants + 10));
         assertTrue(invariants < run.indexOf("load start"));
     }
 
