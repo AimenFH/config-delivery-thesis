@@ -1,0 +1,72 @@
+{
+  "runId" : "20261205-021404_way-c_b01_a1",
+  "campaign" : "20261205-013732_s2-smoke",
+  "approach" : "way-c",
+  "scenario" : "s2-invalid-config",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 5,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T01:17:22.712Z",
+  "runStartedAtEpochMillis" : 1796433442712,
+  "gate" : true,
+  "loadStartedAt" : 1.511167,
+  "runEndAt" : 360002.80700000003,
+  "scheduled" : 18001,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO:-$HOME/config-repo}\" ls-remote -q origin HEAD",
+    "startedAt" : -174331.077042,
+    "finishedAt" : -173763.866667,
+    "exitCode" : 0,
+    "output" : "5d7d7c03ec8acfcc26e5a94aed3cf7263023d06b\tHEAD"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "abc"
+    },
+    "startedAt" : 90002.603292,
+    "finishedAt" : 92078.729042,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs abc",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 92079.349,
+      "finishedAt" : 94639.875459,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 120,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v3",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 210002.807,
+    "finishedAt" : 212092.052292,
+    "exitCode" : 0,
+    "output" : "pushed v3 with timeoutMs 1000",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 212092.59475,
+      "finishedAt" : 214576.998417,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90002.603292,
+  "t0" : 92078.729042,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ "FAILED_REQUESTS", "LOW_RESOLUTION" ]
+}

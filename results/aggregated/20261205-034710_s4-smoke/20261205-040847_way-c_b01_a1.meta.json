@@ -1,0 +1,72 @@
+{
+  "runId" : "20261205-040847_way-c_b01_a1",
+  "campaign" : "20261205-034710_s4-smoke",
+  "approach" : "way-c",
+  "scenario" : "s4-rapid-changes",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 4,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T03:12:05.564Z",
+  "runStartedAtEpochMillis" : 1796440325564,
+  "gate" : false,
+  "loadStartedAt" : 0.89725,
+  "runEndAt" : 250003.34149999998,
+  "scheduled" : 12501,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO:-$HOME/config-repo}\" ls-remote -q origin HEAD",
+    "startedAt" : -170575.286958,
+    "finishedAt" : -170097.169958,
+    "exitCode" : 0,
+    "output" : "8f71eb2af596aa8755f7b13b7752138228897783\tHEAD"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 90004.237,
+    "finishedAt" : 92085.193,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs 1000",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 92085.488125,
+      "finishedAt" : 92806.453417,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 10,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v3",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 100003.3415,
+    "finishedAt" : 102092.781958,
+    "exitCode" : 0,
+    "output" : "pushed v3 with timeoutMs 1000",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 102093.36175,
+      "finishedAt" : 104327.757667,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90004.237,
+  "t0" : 92085.193,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ ]
+}

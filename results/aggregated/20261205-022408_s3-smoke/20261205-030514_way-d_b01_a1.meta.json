@@ -1,0 +1,87 @@
+{
+  "runId" : "20261205-030514_way-d_b01_a1",
+  "campaign" : "20261205-022408_s3-smoke",
+  "approach" : "way-d",
+  "scenario" : "s3-infra-outage",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 4,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T02:08:38.530Z",
+  "runStartedAtEpochMillis" : 1796436518530,
+  "gate" : false,
+  "loadStartedAt" : 0.864292,
+  "runEndAt" : 630004.918333,
+  "scheduled" : 31501,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO_WAY_D:-$HOME/config-repo-way-d}\" ls-remote -q --exit-code origin refs/heads/way-d",
+    "startedAt" : -163018.08075000002,
+    "finishedAt" : -162482.327666,
+    "exitCode" : 0,
+    "output" : "a8919eaa90b3b18ca7e09295a6ea9c19f88465fc\trefs/heads/way-d"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "infraDown",
+    "payload" : null,
+    "startedAt" : 90002.690542,
+    "finishedAt" : 90308.741875,
+    "exitCode" : 0,
+    "output" : "deployment.apps/argocd-redis scaled\ndeployment.apps/argocd-repo-server scaled\ndeployment.apps/argocd-application-controller scaled",
+    "trigger" : null,
+    "detail" : "platform/argocd-redis 1 -> 0, platform/argocd-repo-server 1 -> 0, platform/argocd-application-controller 1 -> 0",
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 30,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 120010.431625,
+    "finishedAt" : 123181.252083,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs 1000 to way-d",
+    "trigger" : {
+      "command" : "kubectl -n platform annotate application way-d argocd.argoproj.io/refresh=normal --overwrite",
+      "startedAt" : 123181.860917,
+      "finishedAt" : 123231.604792,
+      "exitCode" : 0,
+      "output" : "application.argoproj.io/way-d annotated"
+    },
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 2,
+    "atSeconds" : 60,
+    "action" : "deletePod",
+    "payload" : null,
+    "startedAt" : 150000.727583,
+    "finishedAt" : 150115.204625,
+    "exitCode" : 0,
+    "output" : "pod \"probe-service-5f6b9c4897-mc6kp\" deleted from thesis namespace",
+    "trigger" : null,
+    "detail" : "probe-service-5f6b9c4897-mc6kp",
+    "repeats" : null
+  }, {
+    "index" : 3,
+    "atSeconds" : 120,
+    "action" : "infraUp",
+    "payload" : null,
+    "startedAt" : 210004.918333,
+    "finishedAt" : 210190.471125,
+    "exitCode" : 0,
+    "output" : "deployment.apps/argocd-redis scaled\ndeployment.apps/argocd-repo-server scaled\ndeployment.apps/argocd-application-controller scaled",
+    "trigger" : null,
+    "detail" : "platform/argocd-redis 0 -> 1, platform/argocd-repo-server 0 -> 1, platform/argocd-application-controller 0 -> 1",
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 120010.431625,
+  "t0" : 123181.252083,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ ]
+}

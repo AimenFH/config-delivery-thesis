@@ -17,6 +17,10 @@ campaign has run with it. The outputs and times in this runbook are from
 campaigns with three approaches. See
 [journal entry 10](journal/10-way-d-argo-cd-and-helm.md).
 
+State on 2026-12-05: the six smoke campaigns of protocol version 4 ran one
+after the other in 4 h 48 min, 31 runs, all VALID. See
+[journal entry 18](journal/18-first-smoke-run-on-protocol-version-4.md).
+
 Reference: [experiment runner](runner.md) for arguments and file formats,
 [plan](../docs/experiment-plan.md) for the specification.
 

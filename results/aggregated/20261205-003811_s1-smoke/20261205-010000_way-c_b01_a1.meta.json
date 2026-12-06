@@ -1,0 +1,51 @@
+{
+  "runId" : "20261205-010000_way-c_b01_a1",
+  "campaign" : "20261205-003811_s1-smoke",
+  "approach" : "way-c",
+  "scenario" : "s1-valid-change",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 4,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T00:03:36.625Z",
+  "runStartedAtEpochMillis" : 1796429016625,
+  "gate" : false,
+  "loadStartedAt" : 0.75925,
+  "runEndAt" : 240000.668209,
+  "scheduled" : 12001,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO:-$HOME/config-repo}\" ls-remote -q origin HEAD",
+    "startedAt" : -186556.302583,
+    "finishedAt" : -186043.950708,
+    "exitCode" : 0,
+    "output" : "8e47a24b388128b602aa2d7ce49e8ce7e0a187a8\tHEAD"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 90000.668209,
+    "finishedAt" : 92032.342959,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs 1000",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 92032.915125,
+      "finishedAt" : 94793.193667,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90000.668209,
+  "t0" : 92032.342959,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ ]
+}

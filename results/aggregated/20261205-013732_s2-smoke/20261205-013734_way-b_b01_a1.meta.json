@@ -1,0 +1,54 @@
+{
+  "runId" : "20261205-013734_way-b_b01_a1",
+  "campaign" : "20261205-013732_s2-smoke",
+  "approach" : "way-b",
+  "scenario" : "s2-invalid-config",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 1,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T00:40:31.333Z",
+  "runStartedAtEpochMillis" : 1796431231333,
+  "gate" : true,
+  "loadStartedAt" : 3.592667,
+  "runEndAt" : 360004.684625,
+  "scheduled" : 18001,
+  "sourceCheck" : null,
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "abc"
+    },
+    "startedAt" : 90004.184667,
+    "finishedAt" : 90058.908375,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 120,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v3",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 210004.684625,
+    "finishedAt" : 210059.377167,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90004.184667,
+  "t0" : 90058.908375,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ "FAILED_REQUESTS", "NOT_RECOVERED" ]
+}

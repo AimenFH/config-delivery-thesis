@@ -11,7 +11,9 @@ approach, S3 is observed until 420 s after `infraUp`, a trigger that failed in
 the outage is repeated, and the hardened variants of Ways A, B and C run where
 their setting acts. A campaign takes one scenario, runs its approaches in
 randomized blocks from a fresh deployment, writes the raw data of every run and
-computes the metrics from the raw data. No campaign has run on version 4 yet,
+computes the metrics from the raw data. The six smoke campaigns ran on
+version 4 on 2026-12-05, all 31 runs VALID
+([journal entry 18](journal/18-first-smoke-run-on-protocol-version-4.md)),
 and the full campaigns have not been run. The
 specification is [docs/experiment-plan.md](../docs/experiment-plan.md), the
 procedures are in the [experiment runbook](runbook-experiment-1.md), and every

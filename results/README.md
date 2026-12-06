@@ -44,6 +44,12 @@ The format of every file is described in
 | `aggregated/20261119-232500_s3-smoke/` | S3 smoke, with the rules of 2026-11-19 | 5, of which 3 VALID and 2 INVALID |
 | `aggregated/20261121-144821_s4-smoke/` | S4 smoke, four approaches | 4, all VALID |
 | `aggregated/20261121-151704_s5-smoke/` | S5 smoke, four approaches | 4, all VALID |
+| `aggregated/20261205-003811_s1-smoke/` | S1 smoke, protocol version 4 | 8, all VALID |
+| `aggregated/20261205-013732_s2-smoke/` | S2 smoke, protocol version 4, with `way-b-hardened` | 5, all VALID |
+| `aggregated/20261205-022408_s3-smoke/` | S3 smoke, protocol version 4, with `way-a-hardened` and `way-c-hardened` | 6, all VALID |
+| `aggregated/20261205-034710_s4-smoke/` | S4 smoke, protocol version 4 | 4, all VALID |
+| `aggregated/20261205-041657_s5-smoke/` | S5 smoke, protocol version 4, with `way-b-hardened` | 5, all VALID |
+| `aggregated/20261205-050328_s1-hardened-control-smoke/` | S1 hardened control smoke, protocol version 4 | 3, all VALID |
 
 These are smoke campaigns. The full campaigns have not been run. What the smoke
 runs showed is in
@@ -51,9 +57,12 @@ runs showed is in
 campaign of 19 November in
 [journal entry 08](../document/journal/08-open-points-in-the-runner.md), and for
 S4 and S5 in
-[journal entry 11](../document/journal/11-scenarios-from-incident-reports.md).
+[journal entry 11](../document/journal/11-scenarios-from-incident-reports.md),
+and for the six campaigns of protocol version 4 in
+[journal entry 18](../document/journal/18-first-smoke-run-on-protocol-version-4.md).
 
-The raw folders of the six smoke campaigns are 19 MB, 14 MB, 24 MB, 23 MB, 14 MB
+The raw folders of the six campaigns of protocol version 4 are 26 MB, 25 MB,
+48 MB, 14 MB, 25 MB and 11 MB. The raw folders of the six older smoke campaigns are 19 MB, 14 MB, 24 MB, 23 MB, 14 MB
 and 20 MB on disk and exist only on my machine.
 
 ## Re-evaluating a campaign

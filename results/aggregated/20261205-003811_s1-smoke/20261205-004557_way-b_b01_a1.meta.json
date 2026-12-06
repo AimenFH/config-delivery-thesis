@@ -1,0 +1,39 @@
+{
+  "runId" : "20261205-004557_way-b_b01_a1",
+  "campaign" : "20261205-003811_s1-smoke",
+  "approach" : "way-b",
+  "scenario" : "s1-valid-change",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 2,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-04T23:49:01.909Z",
+  "runStartedAtEpochMillis" : 1796428141909,
+  "gate" : false,
+  "loadStartedAt" : 0.943334,
+  "runEndAt" : 240006.138917,
+  "scheduled" : 12001,
+  "sourceCheck" : null,
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 90006.138917,
+    "finishedAt" : 90078.545125,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90006.138917,
+  "t0" : 90078.545125,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ ]
+}

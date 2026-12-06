@@ -1,0 +1,39 @@
+{
+  "runId" : "20261205-050330_way-a-hardened_b01_a1",
+  "campaign" : "20261205-050328_s1-hardened-control-smoke",
+  "approach" : "way-a-hardened",
+  "scenario" : "s1-valid-change",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 1,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T04:06:48.567Z",
+  "runStartedAtEpochMillis" : 1796443608567,
+  "gate" : false,
+  "loadStartedAt" : 4.331791,
+  "runEndAt" : 240003.300666,
+  "scheduled" : 12000,
+  "sourceCheck" : null,
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 90003.300666,
+    "finishedAt" : 90050.964291,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90003.300666,
+  "t0" : 90050.964291,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ ]
+}

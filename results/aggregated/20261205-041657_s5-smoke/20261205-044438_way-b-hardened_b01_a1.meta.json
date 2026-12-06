@@ -1,0 +1,66 @@
+{
+  "runId" : "20261205-044438_way-b-hardened_b01_a1",
+  "campaign" : "20261205-041657_s5-smoke",
+  "approach" : "way-b-hardened",
+  "scenario" : "s5-bad-config-restart",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 4,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T03:47:28.911Z",
+  "runStartedAtEpochMillis" : 1796442448911,
+  "gate" : true,
+  "loadStartedAt" : 0.776875,
+  "runEndAt" : 360001.537083,
+  "scheduled" : 18000,
+  "sourceCheck" : null,
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "abc"
+    },
+    "startedAt" : 90007.402666,
+    "finishedAt" : 90058.803166,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 60,
+    "action" : "deleteReadyPod",
+    "payload" : null,
+    "startedAt" : 150006.415708,
+    "finishedAt" : 150106.375583,
+    "exitCode" : 0,
+    "output" : "pod \"probe-service-7c6d458d49-7r84f\" deleted from thesis namespace",
+    "trigger" : null,
+    "detail" : "probe-service-7c6d458d49-7r84f",
+    "repeats" : null
+  }, {
+    "index" : 2,
+    "atSeconds" : 120,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v3",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 210001.537083,
+    "finishedAt" : 210059.818208,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90007.402666,
+  "t0" : 90058.803166,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ "FAILED_REQUESTS", "LOW_RESOLUTION" ]
+}

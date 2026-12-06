@@ -1,0 +1,51 @@
+{
+  "runId" : "20261205-010736_way-d_b02_a1",
+  "campaign" : "20261205-003811_s1-smoke",
+  "approach" : "way-d",
+  "scenario" : "s1-valid-change",
+  "protocolVersion" : 4,
+  "block" : 2,
+  "positionInBlock" : 1,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T00:11:11.677Z",
+  "runStartedAtEpochMillis" : 1796429471677,
+  "gate" : false,
+  "loadStartedAt" : 1.527041,
+  "runEndAt" : 240004.045041,
+  "scheduled" : 12000,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO_WAY_D:-$HOME/config-repo-way-d}\" ls-remote -q --exit-code origin refs/heads/way-d",
+    "startedAt" : -177101.13133300003,
+    "finishedAt" : -176584.29766600003,
+    "exitCode" : 0,
+    "output" : "5752cfff7d2a7a4824ab04c0af5fad8bec6746a5\trefs/heads/way-d"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 90004.045041,
+    "finishedAt" : 92118.003625,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs 1000 to way-d",
+    "trigger" : {
+      "command" : "kubectl -n platform annotate application way-d argocd.argoproj.io/refresh=normal --overwrite",
+      "startedAt" : 92118.495166,
+      "finishedAt" : 92163.414666,
+      "exitCode" : 0,
+      "output" : "application.argoproj.io/way-d annotated"
+    },
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90004.045041,
+  "t0" : 92118.003625,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ ]
+}

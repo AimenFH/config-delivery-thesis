@@ -1,0 +1,66 @@
+{
+  "runId" : "20261205-041659_way-b_b01_a1",
+  "campaign" : "20261205-041657_s5-smoke",
+  "approach" : "way-b",
+  "scenario" : "s5-bad-config-restart",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 1,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T03:19:47.507Z",
+  "runStartedAtEpochMillis" : 1796440787507,
+  "gate" : true,
+  "loadStartedAt" : 2.420166,
+  "runEndAt" : 360005.582041,
+  "scheduled" : 18001,
+  "sourceCheck" : null,
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "abc"
+    },
+    "startedAt" : 90003.1125,
+    "finishedAt" : 90055.213416,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 60,
+    "action" : "deleteReadyPod",
+    "payload" : null,
+    "startedAt" : 150003.535916,
+    "finishedAt" : 150113.243708,
+    "exitCode" : 0,
+    "output" : "pod \"probe-service-7c6d458d49-24cz2\" deleted from thesis namespace",
+    "trigger" : null,
+    "detail" : "probe-service-7c6d458d49-24cz2",
+    "repeats" : null
+  }, {
+    "index" : 2,
+    "atSeconds" : 120,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v3",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 210005.582041,
+    "finishedAt" : 210065.081458,
+    "exitCode" : 0,
+    "output" : "configmap/demo-config patched",
+    "trigger" : null,
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90003.1125,
+  "t0" : 90055.213416,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ "FAILED_REQUESTS", "NOT_RECOVERED" ]
+}

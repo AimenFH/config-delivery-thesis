@@ -1,0 +1,93 @@
+{
+  "runId" : "20261205-033241_way-c-hardened_b01_a1",
+  "campaign" : "20261205-022408_s3-smoke",
+  "approach" : "way-c-hardened",
+  "scenario" : "s3-infra-outage",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 6,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T02:35:59.631Z",
+  "runStartedAtEpochMillis" : 1796438159631,
+  "gate" : false,
+  "loadStartedAt" : 0.564209,
+  "runEndAt" : 630000.7153340001,
+  "scheduled" : 31501,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO:-$HOME/config-repo}\" ls-remote -q origin HEAD",
+    "startedAt" : -172257.690542,
+    "finishedAt" : -171619.121417,
+    "exitCode" : 0,
+    "output" : "3110caf7363d218d05cae1c09c74aa13d31583de\tHEAD"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "infraDown",
+    "payload" : null,
+    "startedAt" : 90002.287125,
+    "finishedAt" : 90181.966209,
+    "exitCode" : 0,
+    "output" : "deployment.apps/config-server scaled\ndeployment.apps/rabbitmq scaled",
+    "trigger" : null,
+    "detail" : "platform/config-server 1 -> 0, platform/rabbitmq 1 -> 0",
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 30,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 120005.170209,
+    "finishedAt" : 122076.751875,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs 1000",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 122077.669667,
+      "finishedAt" : 137092.1525,
+      "exitCode" : 124,
+      "output" : "timed out after 15000 ms"
+    },
+    "detail" : "ready check passed after 441 ms",
+    "repeats" : [ {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 221718.592542,
+      "finishedAt" : 223741.671125,
+      "exitCode" : 0,
+      "output" : ""
+    } ]
+  }, {
+    "index" : 2,
+    "atSeconds" : 60,
+    "action" : "deletePod",
+    "payload" : null,
+    "startedAt" : 150002.173709,
+    "finishedAt" : 150102.443209,
+    "exitCode" : 0,
+    "output" : "pod \"probe-service-79c5d559c-4bq8x\" deleted from thesis namespace",
+    "trigger" : null,
+    "detail" : "probe-service-79c5d559c-4bq8x",
+    "repeats" : null
+  }, {
+    "index" : 3,
+    "atSeconds" : 120,
+    "action" : "infraUp",
+    "payload" : null,
+    "startedAt" : 210000.715334,
+    "finishedAt" : 210121.308292,
+    "exitCode" : 0,
+    "output" : "deployment.apps/config-server scaled\ndeployment.apps/rabbitmq scaled",
+    "trigger" : null,
+    "detail" : "platform/config-server 0 -> 1, platform/rabbitmq 0 -> 1",
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 120005.170209,
+  "t0" : 122076.751875,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ "TRIGGER_FAILED" ]
+}

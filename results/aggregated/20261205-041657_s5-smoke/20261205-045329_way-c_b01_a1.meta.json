@@ -1,0 +1,84 @@
+{
+  "runId" : "20261205-045329_way-c_b01_a1",
+  "campaign" : "20261205-041657_s5-smoke",
+  "approach" : "way-c",
+  "scenario" : "s5-bad-config-restart",
+  "protocolVersion" : 4,
+  "block" : 1,
+  "positionInBlock" : 5,
+  "attempt" : 1,
+  "runStartedAt" : "2026-12-05T03:56:47.761Z",
+  "runStartedAtEpochMillis" : 1796443007761,
+  "gate" : true,
+  "loadStartedAt" : 0.890209,
+  "runEndAt" : 360005.36675,
+  "scheduled" : 18001,
+  "sourceCheck" : {
+    "command" : "bash -c git -C \"${CONFIG_REPO:-$HOME/config-repo}\" ls-remote -q origin HEAD",
+    "startedAt" : -174398.026125,
+    "finishedAt" : -173890.853083,
+    "exitCode" : 0,
+    "output" : "ec95dba3e3fd3556cf686d31ae346d92217f592d\tHEAD"
+  },
+  "steps" : [ {
+    "index" : 0,
+    "atSeconds" : 0,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v2",
+      "timeoutMs" : "abc"
+    },
+    "startedAt" : 90003.97475,
+    "finishedAt" : 92109.312917,
+    "exitCode" : 0,
+    "output" : "pushed v2 with timeoutMs abc",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 92109.826542,
+      "finishedAt" : 94669.68275,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  }, {
+    "index" : 1,
+    "atSeconds" : 60,
+    "action" : "deleteReadyPod",
+    "payload" : null,
+    "startedAt" : 150010.333542,
+    "finishedAt" : 150151.016875,
+    "exitCode" : 0,
+    "output" : "pod \"probe-service-5b4f94dcbb-czdpp\" deleted from thesis namespace",
+    "trigger" : null,
+    "detail" : "probe-service-5b4f94dcbb-czdpp",
+    "repeats" : null
+  }, {
+    "index" : 2,
+    "atSeconds" : 120,
+    "action" : "commit",
+    "payload" : {
+      "configVersion" : "v3",
+      "timeoutMs" : "1000"
+    },
+    "startedAt" : 210005.36675,
+    "finishedAt" : 212091.816125,
+    "exitCode" : 0,
+    "output" : "pushed v3 with timeoutMs 1000",
+    "trigger" : {
+      "command" : "kubectl -n platform exec deploy/config-server -- curl -sf -X POST localhost:8888/actuator/busrefresh",
+      "startedAt" : 212092.384625,
+      "finishedAt" : 214221.514084,
+      "exitCode" : 0,
+      "output" : ""
+    },
+    "detail" : null,
+    "repeats" : null
+  } ],
+  "errors" : [ ],
+  "tCs" : 90003.97475,
+  "t0" : 92109.312917,
+  "verdict" : "VALID",
+  "invalidReasons" : [ ],
+  "flags" : [ "FAILED_REQUESTS", "LOW_RESOLUTION" ]
+}

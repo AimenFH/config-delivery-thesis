@@ -1,0 +1,143 @@
+{
+  "gitCommit" : "4211412a48639b56a49a29eaf63db34908b938fc",
+  "gitDirty" : false,
+  "kubernetesClientVersion" : "v1.36.1",
+  "kubernetesServerVersion" : "v1.37.0",
+  "nodeCount" : 4,
+  "workloadImages" : [ {
+    "namespace" : "thesis",
+    "pod" : "probe-service-99fd5b5d7-dzvvw",
+    "container" : "probe",
+    "image" : "docker.io/library/probe-service:0.3.0",
+    "imageId" : "docker.io/library/import-2026-11-22@sha256:c294ba8ef03408c93192c776a767900c419e3227765b18452b9a0eee59566f7d"
+  }, {
+    "namespace" : "thesis",
+    "pod" : "probe-service-99fd5b5d7-n8kf7",
+    "container" : "probe",
+    "image" : "docker.io/library/probe-service:0.3.0",
+    "imageId" : "docker.io/library/import-2026-11-22@sha256:c294ba8ef03408c93192c776a767900c419e3227765b18452b9a0eee59566f7d"
+  }, {
+    "namespace" : "thesis",
+    "pod" : "probe-service-99fd5b5d7-rz4ll",
+    "container" : "probe",
+    "image" : "docker.io/library/probe-service:0.3.0",
+    "imageId" : "docker.io/library/import-2026-11-22@sha256:c294ba8ef03408c93192c776a767900c419e3227765b18452b9a0eee59566f7d"
+  } ],
+  "infrastructureImages" : [ {
+    "namespace" : "platform",
+    "pod" : "argocd-application-controller-6cc6f8cbbd-mkrxg",
+    "container" : "argocd-application-controller",
+    "image" : "quay.io/argoproj/argocd:v3.5.8",
+    "imageId" : "quay.io/argoproj/argocd@sha256:94ba7d959d8228e40dfb0cbcdde0464cde632f9b517128154fae73c6e1c76554"
+  }, {
+    "namespace" : "platform",
+    "pod" : "argocd-redis-585d84f856-pc5r4",
+    "container" : "redis",
+    "image" : "public.ecr.aws/docker/library/redis:8.2.3-alpine",
+    "imageId" : "public.ecr.aws/docker/library/redis@sha256:08ad0b1d280850169a790dba1393ff7a90aef951fc19632cf4d3ce4f78e679ba"
+  }, {
+    "namespace" : "platform",
+    "pod" : "argocd-repo-server-6d977d7f78-r72f6",
+    "container" : "argocd-repo-server",
+    "image" : "quay.io/argoproj/argocd:v3.5.8",
+    "imageId" : "quay.io/argoproj/argocd@sha256:94ba7d959d8228e40dfb0cbcdde0464cde632f9b517128154fae73c6e1c76554"
+  }, {
+    "namespace" : "platform",
+    "pod" : "config-server-7548869d4f-c9ff7",
+    "container" : "config-server",
+    "image" : "docker.io/library/config-server:0.2.0",
+    "imageId" : "docker.io/library/import-2026-11-22@sha256:dabfc5ee43059696d40ad07617be408901edb4d85ec1367e5c876b2dfb074a3e"
+  }, {
+    "namespace" : "platform",
+    "pod" : "config-watcher-5b57946567-q4ccd",
+    "container" : "watcher",
+    "image" : "docker.io/springcloud/spring-cloud-kubernetes-configuration-watcher:3.1.6",
+    "imageId" : "sha256:1733d1b4fc28e826f094965d83dd15161b0d0f7ab3a8b245016c303535fdecf9"
+  }, {
+    "namespace" : "platform",
+    "pod" : "rabbitmq-6645d96f68-kdqnt",
+    "container" : "rabbitmq",
+    "image" : "docker.io/library/rabbitmq:3.13",
+    "imageId" : "docker.io/library/rabbitmq@sha256:87178a0ee3e2f52980ba356d38646ed1056705ff2d5ff281f8965456eaa0c1e3"
+  }, {
+    "namespace" : "platform",
+    "pod" : "reloader-reloader-66dc5fd45f-kqv8n",
+    "container" : "reloader-reloader",
+    "image" : "ghcr.io/stakater/reloader:v1.4.22",
+    "imageId" : "ghcr.io/stakater/reloader@sha256:def2480040adc164b3a57340e77674eadfd88fb7f0593df25e93297f29c7fd7c"
+  } ],
+  "javaVersion" : "openjdk version \"27.0.1.1\" 2026-11-17\nOpenJDK Runtime Environment (build 27.0.1.1+4-22)\nOpenJDK 64-Bit Server VM (build 27.0.1.1+4-22, mixed mode, sharing)",
+  "os" : "Darwin 27.2.0",
+  "machine" : "arm64",
+  "dockerCpus" : 10,
+  "dockerMemoryBytes" : 8319504384,
+  "infrastructureSettings" : [ {
+    "namespace" : "platform",
+    "deployment" : "reloader-reloader",
+    "args" : [ ],
+    "env" : {
+      "RELOADER_DEPLOYMENT_NAME" : "reloader-reloader"
+    }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "config-watcher",
+    "args" : [ ],
+    "env" : {
+      "SPRING_CLOUD_KUBERNETES_RELOAD_NAMESPACES_0" : "thesis",
+      "SPRING_CLOUD_KUBERNETES_CONFIGURATION_WATCHER_REFRESHDELAY" : "90000",
+      "SPRING_CLOUD_KUBERNETES_DISCOVERY_NAMESPACES_0" : "thesis"
+    }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "config-server",
+    "args" : [ ],
+    "env" : {
+      "CONFIG_REPO_URI" : "https://github.com/AimenFH/config-delivery-config.git",
+      "RABBITMQ_HOST" : "rabbitmq"
+    }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "rabbitmq",
+    "args" : [ ],
+    "env" : {
+      "RABBITMQ_DEFAULT_USER" : "thesis",
+      "RABBITMQ_DEFAULT_PASS" : "thesis"
+    }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "argocd-redis",
+    "args" : [ "--save", "", "--appendonly", "no", "--requirepass $(REDIS_PASSWORD)" ],
+    "env" : { }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "argocd-repo-server",
+    "args" : [ "/usr/local/bin/argocd-repo-server" ],
+    "env" : {
+      "HELM_CACHE_HOME" : "/helm-working-dir",
+      "HELM_CONFIG_HOME" : "/helm-working-dir",
+      "HELM_DATA_HOME" : "/helm-working-dir"
+    }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "argocd-application-controller",
+    "args" : [ "/usr/local/bin/argocd-application-controller" ],
+    "env" : { }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "reloader-hardened",
+    "args" : [ "--reload-on-create=true", "--sync-after-restart=true" ],
+    "env" : {
+      "RELOADER_DEPLOYMENT_NAME" : "reloader-hardened"
+    }
+  }, {
+    "namespace" : "platform",
+    "deployment" : "config-watcher-hardened",
+    "args" : [ ],
+    "env" : {
+      "SPRING_CLOUD_KUBERNETES_RELOAD_NAMESPACES_0" : "thesis",
+      "SPRING_CLOUD_KUBERNETES_CONFIGURATION_WATCHER_REFRESHDELAY" : "90000",
+      "SPRING_CLOUD_KUBERNETES_DISCOVERY_NAMESPACES_0" : "thesis",
+      "SPRING_CLOUD_KUBERNETES_DISCOVERY_INCLUDENOTREADYADDRESSES" : "true"
+    }
+  } ]
+}
