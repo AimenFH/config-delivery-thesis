@@ -29,7 +29,7 @@ by its intended send time.
 
 | Name in the code | Interval | Length in S1 | Used for |
 |---|---|---|---|
-| `baseline`, `B` | 60 s before the start of the first step | 60 s | Instrument checks, the threshold of F1, the baseline columns of F2, "before" in O4 |
+| `baseline`, `B` | 60 s before the start of the first step | 60 s | Instrument checks, the threshold of F1, the baseline columns of F2, F5, "before" in O4 |
 | `observation`, `H` | 150 s from the start of the first step | 150 s | P1, A1 to A3, F1 to F4, O4 |
 | `afterBaseline` | From the start of the first step to the end of the run | 150 s | C2, C3, E1, E2, R1, U3, U4, U5, most flags |
 | `measured`, `M` | From the start of `B` to the end of the run | 210 s | Instrument checks 4 to 7, E4 |
@@ -512,12 +512,17 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 
 #### `Statistics`
 
-- Does: percentiles, quartiles, bootstrap intervals, Cliff's delta.
+- Does: percentiles, quartiles, bootstrap intervals, the exact order-statistic
+  interval of the median, Cliff's delta.
 - In and out: sorted arrays of numbers go in.
 - Plan: "Statistics".
 - Easy to get wrong: there are two percentile rules. `percentile` is nearest
   rank and is used for latencies. `quantile` interpolates linearly and is used
   for quartiles and medians across runs. A censored value is positive infinity.
+  `exactMedianInterval` returns the k-th smallest and k-th largest value and the
+  level `1 − 2 × P(B ≤ k − 1)` for a binomial B with n trials and p = 0.5, with k
+  as large as the level allows while it stays at 95 % or more. For 10 values that
+  is the 2nd and the 9th at 0.9785; below 6 values it returns `null`.
 
 #### `Summary`
 
@@ -766,6 +771,19 @@ has 2 ms in `B` and in `H`, Way B 4 ms in `B` and 3.5 ms in `H`, and Way C is
 invalid with 10 ms in `B`. θ is the median of 2 and 4, 3 ms; Way C does not
 count. Way B's 7500 requests in `H` are all slower than 3 ms, so F4 = 7500 − 75 =
 7425, while its F1, against its own 4 ms, is −75. Way C also gets 7425.
+
+#### F5 baseline noise
+
+The rule of F1 inside `B`. `Performance.baselineNoise` cuts `B` in two halves of
+30 s. θ is the p99 of the first half; F5 counts the successful requests of the
+second half slower than θ, minus 1 % of them. Nothing changes in `B`, so F5 shows
+what F1 would be without a change. Read F1 against the spread of F5 in the same
+campaign.
+
+Example, `PerformanceTest.f5_counts_the_second_half_of_B_against_the_p99_…`: the
+first half has 50 requests with 1 to 50 ms, so θ is 50 ms. The second half has
+100 requests, 4 of them 60 ms and the rest 5 ms. F5 = 4 − 1 = 3. A request at
+10 000 ms belongs to `H` and does not count.
 
 ### Criterion 5: operational overhead
 
@@ -1154,7 +1172,8 @@ from the first run of the S1 smoke campaign, `20261115-155727_way-a_b01_a1`.
     `runs.csv` with the header from `Evaluator.header`.
 36. `Summary.of` builds the rows: counts per approach, then
     `Summary.statistics` per approach and column (with
-    `Statistics.medianInterval` and a seed from `Statistics.seed`), then
+    `Statistics.medianInterval` and a seed from `Statistics.seed`, and
+    `Statistics.exactMedianInterval`), then
     `Summary.difference` per pair and primary column (with
     `Statistics.medianDifferenceInterval` and `Statistics.cliffsDelta`), then the
     sensitivity rows for A1 and F1.

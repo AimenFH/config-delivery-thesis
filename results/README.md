@@ -62,7 +62,10 @@ and for the six campaigns of protocol version 4 in
 [journal entry 18](../document/journal/18-first-smoke-run-on-protocol-version-4.md).
 The CSV files of the two S1 campaigns of 5 December were evaluated again on
 6 December with the new column F4; no other cell changed
-([journal entry 19](../document/journal/19-fair-and-realistic-rule.md)).
+([journal entry 19](../document/journal/19-fair-and-realistic-rule.md)). Later the
+same day all six campaigns of protocol version 4 were evaluated again with F5 in
+the two S1 campaigns and three `exact_` columns in every `summary.csv`; again no
+other cell changed ([journal entry 20](../document/journal/20-method-review-fixes.md)).
 
 The raw folders of the six campaigns of protocol version 4 are 26 MB, 25 MB,
 48 MB, 14 MB, 25 MB and 11 MB. The raw folders of the six older smoke campaigns are 19 MB, 14 MB, 24 MB, 23 MB, 14 MB

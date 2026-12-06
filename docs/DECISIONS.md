@@ -2136,6 +2136,263 @@ shows it. Tested with a stand-in for `java` on all four exit code paths.
 
 ---
 
+## 2026-12-06: Every setting of a Way names the rule that produced it
+
+**Problem.** The plan of 15 November tunes each Way to "the fastest setting that
+gave no stale replica and no failed request in pilot runs". The entry of 6
+December says a Way runs with its tool's documented defaults or with a
+documented fix. A method review on 6 December found that both rules are in use
+and nothing says which one produced which value. Way B's 90 s `refreshDelay` is
+the clearest case: the Configuration Watcher documentation shows 10000 ms as an
+example and gives no default, so 90 s cannot be a default.
+
+**Rejected.**
+- Dropping the tuning rule. Some tools leave a value to the user, and a value
+  has to come from somewhere.
+- Replacing 90 s with the 10 s of the documentation example. The kubelet delay
+  measured on 6 November reached 77.6 s, so 10 s would leave replicas on the old
+  version, which no team would accept.
+
+**Chosen.** Each setting that differs between Ways comes from one of five
+sources, and the table below is the complete list. A new setting is only added
+with a row here.
+
+| Setting | Way | Value | Source |
+|---|---|---|---|
+| `maxSurge`, `maxUnavailable` | A, D | 1, 0 | Kubernetes default for 3 replicas: 25 % rounds up to 1 and down to 0. Written out for clarity |
+| Rollout strategy | B, C | not set | Kubernetes default; a change restarts no pod |
+| `preStop` sleep | A, B, C, D | 5 s | Common practice against kube-proxy routing to a stopping pod, tuned in the pilot (entry of 2026-11-06). Same for all since 2026-12-06 |
+| Reloader flags | A | none | Tool default |
+| Reloader `--reload-on-create`, `--sync-after-restart` | A hardened | true | Documented fix |
+| `refreshDelay` | B, B hardened | 90 s | Tuning rule, because the tool leaves the value to the user: slowest measured kubelet delay plus a margin (entry of 2026-10-17) |
+| Watcher `INCLUDENOTREADYADDRESSES` | B hardened | true | Documented fix |
+| Bus, Config Server and client settings | C | none | Tool defaults |
+| `fail-fast`, `retry.enabled` | C hardened | true | Documented fix |
+| `retry.max-attempts` | C hardened | 100 | Documented property; the value is my choice, large enough to outlast the 120 s outage of S3 (the default is 6) |
+| Argo CD auto sync, no self-heal, no prune | D | | Common GitOps setup, self-heal off for the runner (entries of 2026-11-21) |
+| Argo CD resync period | D | 120 s plus jitter | Tool default |
+
+**Cost.** Two values, 90 s and the 100 retries, are my choices and the thesis
+has to say so next to every result they shape. The table must be kept up to
+date by hand.
+
+---
+
+## 2026-12-06: Ways B and C get the same 5 s preStop as Ways A and D
+
+**Problem.** The `preStop` sleep of 5 s was added to Way A on 6 November because
+kube-proxy still sent new connections to a pod that was shutting down: 41 and 33
+failed requests in two runs without it. Way D got it from the same template.
+Ways B and C never got it, because a change restarts none of their pods. But S3
+deletes a pod with `deletePod` and S5 with `deleteReadyPod`, in every Way. In
+those scenarios Ways B and C could show failed requests that Ways A and D avoid
+only because of the sleep, which breaks test 3 of the rule of 6 December (one
+rule for all). The method review of 6 December found this.
+
+**Rejected.**
+- Leaving it as is and stating it. U5 and E3 would then partly measure a pod
+  setting, not the delivery path.
+- Removing the sleep from Ways A and D. The failures of 6 November would come
+  back in every rolling restart, and no production team runs that way.
+- Moving `preStop` into the fixed fields of the protocol. That is the clean
+  place, but it needs a new protocol version and changes to `InvariantCheck`
+  for a value that is now the same in all four manifests anyway.
+
+**Chosen.** The same `lifecycle.preStop.sleep.seconds: 5` in
+`deploy/way-b-volume`, `deploy/way-c-configserver` and `deploy/way-c-hardened`.
+The smoke campaigns of 5 December ran Ways B and C without it, so their S3 and
+S5 numbers for B and C are not comparable with the full campaigns.
+
+**Cost.** A deleted pod of Way B or C now takes 5 s longer to go away. The S3
+and S5 smoke campaigns would need to run again to show the effect; the full
+campaigns run with the new manifests anyway.
+
+---
+
+## 2026-12-06: S2 to S5 keep 10 valid runs, fixed before the campaigns
+
+**Problem.** The plan says: "If they vary between runs, raise the number to 20."
+That decides the number of runs after seeing the results, without saying what
+"vary" means. It is optional stopping, and it also contradicts the entry of 6
+December that `tools/run-campaigns.sh` never adds blocks after a result.
+
+**Rejected.**
+- Defining "vary" exactly and keeping the rule. It still lets the data decide
+  how much data there is.
+- 20 runs for every scenario now. About 15 hours more machine time, for
+  scenarios whose main results are counts and flags.
+
+**Chosen.** S1 has 20 valid runs, S2 to S5 have 10, the S1 hardened control has
+5 per approach. These numbers are in the campaign files and do not change after
+a campaign has started. If the counts and flags of S2 to S5 differ between runs,
+the thesis reports that spread with 10 runs and says the result is less certain.
+
+**Cost.** If S2 to S5 turn out to spread more than expected, their intervals are
+wide and the thesis says so instead of adding runs.
+
+---
+
+## 2026-12-06: The analysis estimates differences and counts one only when it is large
+
+**Problem.** S1 has seven primary columns (P1, C1, C1_max, A1, F1, O1, O2) and
+four Ways, so six pairs and 42 intervals with a Cliff's delta each. Nothing says
+when a difference counts. At 95 % each, about two intervals will exclude zero by
+chance alone, and the decision model has no defined input.
+
+**Rejected.**
+- Hypothesis tests with p-values and a Holm correction. The plan never had
+  tests, the runs are few, and a p-value says nothing about how large a
+  difference is, which is what a team choosing a Way needs.
+- Leaving the reading to the text. The rule would then be chosen after the
+  results are known.
+
+**Chosen.**
+- The analysis is descriptive: medians, intervals, effect sizes. No p-values.
+- A difference between two Ways on a primary metric counts when its bootstrap
+  interval excludes 0 and |Cliff's delta| is at least 0.474, the threshold for a
+  large effect in the scale of Romano et al. (2006). Otherwise the text says
+  "no clear difference".
+- In S2 to S5 the main results are counts and flags (E1, `NOT_RECOVERED`,
+  `LOST_UPDATE`). They are reported as "x of 10 runs" without a statistic.
+- The decision model takes as input only the differences that count by this
+  rule, plus the declared facts O5.
+
+**Cost.** A real but medium difference is reported as "no clear difference".
+The threshold of 0.474 is a convention, not a property of the data. My professor
+has not agreed to it yet; if he wants another threshold, it must be changed
+before the full campaigns.
+
+---
+
+## 2026-12-06: The hardened control campaign also runs the three default Ways
+
+**Problem.** `campaigns/s1-hardened-control.json` ran only the three hardened
+variants, 5 runs each. Their CPU, memory and F1 were to be compared with the
+default Ways from the separate S1 campaign of another night. The plan, under
+"Adding a new approach", step 5, asks that a campaign with a new approach also
+runs an approach measured before, so a drift of the machine can be seen.
+
+**Rejected.**
+- Keeping it and comparing only the declared facts O5. The control campaign
+  exists to measure the cost of a fix, so that would drop its purpose.
+- Pooling across campaign folders. The runner has no evaluation across folders.
+
+**Chosen.** The control campaign and its smoke campaign run `way-a`, `way-b`,
+`way-c`, `way-a-hardened`, `way-b-hardened` and `way-c-hardened` in randomized
+blocks. Hardened and default are compared inside the same campaign, on the same
+night. Protocol version 3 already runs only the tools of the Way under test, so
+the two Reloaders or two Watchers never act together.
+
+**Cost.** The control campaign doubles from 15 to 30 valid runs, about 3.5 hours
+instead of 1.7.
+
+---
+
+## 2026-12-06: F5 measures the noise of F1 inside the baseline
+
+**Problem.** F1 counts slow requests in `H` above the p99 of the run's baseline
+and subtracts 1 % as expected noise. No measurement says how large F1 is when
+nothing changes, so nobody can tell whether an F1 of 50 is an effect or noise.
+The F4 entry of 6 December showed how much one quiet baseline can move F1.
+
+**Rejected.**
+- A null scenario with no commit. It costs a campaign and would need a new
+  scenario file.
+- Changing F1. Rule 4 of 6 December forbids changing a metric after its data
+  has been seen.
+
+**Chosen.** A secondary metric F5, baseline noise, reported in S1 next to F1.
+The baseline `B` (60 s) is split in two halves. The threshold is the p99 of the
+first half; F5 counts the successful requests of the second half slower than it,
+minus 1 % of them, the rule of F1. Nothing changes during the baseline, so F5 is
+the value F1 takes without a change. The spread of F5 over a campaign is the
+noise floor against which F1 is read. Built test first.
+
+**Cost.** Each half has about 1500 requests instead of about 3000, so F5 is
+noisier than F1 would be at the same length. `runs.csv` of S1 gets one column
+after F4. Re-evaluating the smoke campaigns of 5 December changed no existing
+cell. F5 in the S1 smoke campaign ranged from -15 to 22 over 8 runs, so the F1
+of 1150 of the first Way D run is far above noise and the F1 values of 22 to 91
+of the other runs are close to it.
+
+---
+
+## 2026-12-06: summary.csv adds an exact interval of the median
+
+**Problem.** The plan computes a 95 % bootstrap interval of the median for every
+metric. With 10 runs, as in S2 to S5, a bootstrap of the median can take only a
+few distinct values and its real coverage is often below 95 %. Censored values
+enter a resample as larger than every number, which is not explained anywhere.
+
+**Rejected.**
+- Replacing the bootstrap. It is the method of the plan, the difference
+  intervals between Ways need it, and rule 4 of 6 December forbids changing it
+  after the smoke data.
+- More resamples. They make the bootstrap smoother, not more correct at n = 10.
+
+**Chosen.** Three new columns in `summary.csv` for every `metric` and
+`sensitivity` row: `exact_low`, `exact_high` and `exact_level`. The interval is
+from the k-th smallest to the k-th largest value, with k the largest number for
+which the binomial tail keeps the level at 95 % or more. It needs no assumption
+about the distribution. For 10 runs it is the 2nd to the 9th value at 97.9 %,
+for 20 runs the 6th to the 15th at 95.9 %, and below 6 runs there is none. A
+censored value only makes the upper end censored if it is that order statistic.
+The thesis reports the exact interval for n = 10 and both for n = 20.
+
+**Cost.** Three more columns in every `summary.csv`. Re-evaluating the smoke
+campaigns changed no existing cell; with 1 or 2 runs the new columns are empty.
+
+---
+
+## 2026-12-06: The kubelet delay on the work laptop decides refreshDelay by a rule fixed now
+
+**Problem.** Way B's 90 s `refreshDelay`, the settle time of 100 s and Way A's
+`preStop` were measured on the MacBook. The full campaigns run on the work
+laptop. If the kubelet there is slower than 77.6 s, the slowest value measured
+on the MacBook, Way B leaves replicas on the old version. Changing the value
+after seeing that in campaign data would break rule 4 of 6 December.
+
+**Rejected.**
+- Keeping 90 s whatever the laptop does. Way B would then partly measure a
+  wrong setting.
+- Deciding after the measurement. The value would then be chosen with the
+  results in view.
+
+**Chosen.** Before L2 I run `tools/kubelet-delay.sh` on the work laptop with the
+same 10 changes on 3 pods as on 6 November. If the slowest value is 80 s or less,
+`refreshDelay` stays 90 s. If it is higher, `refreshDelay` becomes the slowest
+value plus 10 s, rounded up to the next 10 s, the settle time becomes
+`refreshDelay` plus 10 s, and both changes go into a new protocol version before
+any full campaign. The measurement is saved next to `results/kubelet-delay.txt`.
+
+**Cost.** One hour on the work laptop. A higher value makes Way B slower and
+every run longer.
+
+---
+
+## 2026-12-06: The Google run checks the order of the Ways in S1
+
+**Problem.** The plan calls one run on Google Kubernetes Engine after the kind
+campaigns a replication, but does not say what it measures or what result would
+confirm or contradict kind. One run cannot replicate a distribution.
+
+**Rejected.**
+- All five scenarios on Google. Too much cost and time for a check.
+- Calling it a replication without a criterion. A reader could not tell whether
+  it agreed.
+
+**Chosen.** On Google the S1 campaign runs with the same protocol and 5 valid
+runs per Way. It counts as agreement if the order of the four Ways by median P1
+and by median C1 is the same as on kind. Absolute numbers are expected to differ
+and are reported, not compared. The text calls it a check of external validity,
+not a replication.
+
+**Cost.** Five runs give wide intervals, so two Ways close together on kind may
+swap places by chance. The text has to say that only clear differences on kind
+are expected to keep their order.
+
+---
+
 <!-- Template for new entries:
 
 ## YYYY-MM-DD — <decision in one line>

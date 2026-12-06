@@ -70,7 +70,7 @@ flowchart LR
 | Way B manifests | `deploy/way-b-volume/` | Same service, configuration mounted as files, ConfigMap labelled for the Watcher. |
 | Way C manifests | `deploy/way-c-configserver/` | Same service, configuration fetched from the Config Server, Bus enabled. |
 | Way D manifests | `deploy/way-d-gitops/` | The Argo CD Application and its project. The folder `chart/` is a copy of the Helm chart of the same service. Argo CD reads the chart from the branch `way-d` of the configuration repository. |
-| Platform | `deploy/platform/`, `deploy/reloader/` | Namespace `platform` with the delivery components of all approaches: Reloader (Way A), the Configuration Watcher (Way B), Config Server and RabbitMQ (Way C), Argo CD (Way D, `deploy/platform/argocd/`). Installed once. All of them run during every run. |
+| Platform | `deploy/platform/`, `deploy/reloader/` | Namespace `platform` with the delivery components of all approaches: Reloader (Way A), the Configuration Watcher (Way B), Config Server and RabbitMQ (Way C), Argo CD (Way D, `deploy/platform/argocd/`). Installed once. Since protocol version 3 only the tools of the Way under test run; the others are scaled to 0. |
 | Database | `deploy/data/`, `deploy/probe-db-secret.yaml` | Namespace `data` with one PostgreSQL 17.2 on the control-plane node. probe-service writes one row per `GET /probe` into `probe_request`. It is not a configuration source, and every Way reaches it in the same way through the Secret `probe-db`. See [journal entry 12](journal/12-database-behind-the-probe-service.md). |
 | Config Server | `services/config-server/` | Spring Cloud Config Server that reads a Git repository on GitHub. |
 | Monitoring | `deploy/monitoring/` | Namespace `monitoring` with Loki, Alloy and Grafana on the control-plane node. Keeps the pod logs and shows loaded results. It is not part of what is measured. See the [monitoring runbook](runbook-monitoring.md). |
@@ -83,7 +83,7 @@ The diagram is the one of the plan.
 
 ```mermaid
 flowchart TB
-    subgraph core["Fixed core, protocol versions 1 and 2: identical for every approach"]
+    subgraph core["Fixed core: identical for every approach"]
         protocol["protocol file<br/>every constant"]
         scen["scenario files<br/>S1 valid change, S2 invalid configuration, S3 outage,<br/>S4 rapid changes, S5 invalid configuration and restart"]
         campaign["Campaign<br/>randomized blocks, fresh deployment, retries"]
@@ -527,9 +527,11 @@ flowchart TB
 
 Each variant runs only in the scenarios where its setting acts. Elsewhere it
 would behave like its default, and the decision model uses the default row
-there. The S1 control campaign, about 5 runs per variant, measures what a
+there. The S1 control campaign, 5 valid runs per approach, measures what a
 setting costs in CPU, memory and components, because those metrics are
-reported only in S1.
+reported only in S1. It runs the three defaults next to the three hardened
+variants, so both are compared on the same night
+([decision](../docs/DECISIONS.md#2026-12-06-the-hardened-control-campaign-also-runs-the-three-default-ways)).
 
 Which approaches run in which campaign:
 
@@ -538,7 +540,7 @@ Which approaches run in which campaign:
 | S1, S4 | `way-a` to `way-d` | the three hardened tools |
 | S2, S5 | `way-a` to `way-d`, `way-b-hardened` | the other hardened tools |
 | S3 | `way-a` to `way-d`, `way-a-hardened`, `way-c-hardened` | the hardened Watcher |
-| S1 control | the three hardened variants | every default tool |
+| S1 control | `way-a` to `way-c` and the three hardened variants | Way D's tools |
 
 A campaign file therefore has two lists: the approaches that run, and the full
 set of the protocol whose tools are held at 0. After a campaign only the
@@ -577,8 +579,11 @@ Each decision is recorded in full, with rejected alternatives, in
 | Way D's trigger is a refresh request | It stands for the webhook that GitHub cannot send to a local cluster |
 | probe-service writes one row to PostgreSQL per request | The service under test uses a database while it answers, as the professor asked, and `timeoutMs` gets a real effect |
 | S3 observed 600 s after `infraUp`, failed triggers repeated (protocol version 4) | Argo CD needs one full resync after an outage, and a team reruns a failed pipeline step |
-| A hardened variant per Way where a documented setting fixes a smoke-run failure (designed) | The decision model needs what it costs to make a Way robust, not only its behaviour out of the box |
+| A hardened variant per Way where a documented setting fixes a smoke-run failure | The decision model needs what it costs to make a Way robust, not only its behaviour out of the box |
 | Database settings through one Secret, outside the four delivery paths | The database is not the configuration under test, so it must not differ between the Ways |
+| Every setting that differs between Ways names its source | Tool default, Kubernetes default, common practice, documented fix, or the tuning rule; [the table](../docs/DECISIONS.md#2026-12-06-every-setting-of-a-way-names-the-rule-that-produced-it) |
+| The same 5 s `preStop` on all four Ways | S3 and S5 delete a pod in every Way; without it Ways B and C would drop requests only because of a pod setting |
+| Descriptive analysis; a difference counts when its interval excludes 0 and \|Cliff's delta\| is at least 0.474 | Fixed before the full campaigns, so the reading cannot follow the results |
 
 ## Data flow of one observation
 
@@ -602,9 +607,9 @@ connection for each request.
 | All kind nodes share one clock and kernel | Real clock offset between nodes is not reproduced | Primary metric is measured on the runner's clock; stated as a threat to validity |
 | Nodes share the machine's CPUs | Heavy background load can distort results | No other heavy work during measurement campaigns |
 | The runner, PostgreSQL, Loki and the delivery tools run on the same laptop as the cluster | A busy moment delays requests of the runner itself. In the S2 smoke campaign of 2026-11-28 one Way D attempt was INVALID for schedule lag | The schedule lag check makes such a run INVALID and the campaign repeats it. On Google the runner gets its own VM |
-| Constants were measured on the MacBook | Way B's `refreshDelay` of 90 s comes from the slowest kubelet delay measured there; the settle time and Way A's `preStop` delay too | Measured again on the work laptop before the full campaigns, see [journal entry 13](journal/13-protocol-version-2.md#open-points) |
+| Constants were measured on the MacBook | Way B's `refreshDelay` of 90 s comes from the slowest kubelet delay measured there; the settle time and the `preStop` delay too | Measured again on the work laptop before the full campaigns; what follows from the result is [fixed in advance](../docs/DECISIONS.md#2026-12-06-the-kubelet-delay-on-the-work-laptop-decides-refreshdelay-by-a-rule-fixed-now) |
 | The tools of a Way start fresh at the start of each of its runs (protocol version 3) | In practice these tools run for days. A tool that has just started may react differently, and the Watcher sends one refresh when it starts | The 100 s settle time lies between the start and the first change. Not measured, see [journal entry 14](journal/14-only-the-tools-of-one-way.md#open-points) |
-| The cluster is kind on one machine, not a managed cluster | A managed cluster differs: a managed database such as Cloud SQL, a LoadBalancer in place of a NodePort on localhost, Git webhooks that can reach Config Server and Argo CD | One run on Google Kubernetes Engine after the kind campaigns, written up as a replication |
+| The cluster is kind on one machine, not a managed cluster | A managed cluster differs: a managed database such as Cloud SQL, a LoadBalancer in place of a NodePort on localhost, Git webhooks that can reach Config Server and Argo CD | S1 on Google Kubernetes Engine after the kind campaigns, 5 valid runs per Way. Agreement means the same order of the Ways by median P1 and C1 ([decision](../docs/DECISIONS.md#2026-12-06-the-google-run-checks-the-order-of-the-ways-in-s1)) |
 | A replica is only observed when a request reaches it | Measured window is a lower bound | Sampling bound derived and reported |
 | Way C and Way D read from GitHub over the internet | Their commit and propagation times include network latency | Kept for realism. P3 and the `sourceCheck` duration are recorded per run |
 | Argo CD runs with self-heal off | The correction of drift, a main reason for GitOps, is not part of the experiment | Stated |

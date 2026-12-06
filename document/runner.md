@@ -562,7 +562,7 @@ Then one column per metric column of the scenario:
 
 | Scenario | Columns |
 |---|---|
-| S1 | `P1`, `P2`, `P3`, `C1`, `C1_max`, `C2`, `C3`, `A1`, `A2`, `A3`, `F1`, `F2_p50_B`, `F2_p95_B`, `F2_p99_B`, `F2_max_B`, `F2_p50_H`, `F2_p95_H`, `F2_p99_H`, `F2_max_H`, `F2_p99_ratio`, `F3`, `O1`, `O2`, `O3_cpu`, `O3_memory`, `O4`, `O5_extraComponents`, `O5_extraComponents_text`, `O5_operatorActions`, `O5_clusterWideRbac`, `O5_serviceCoupling`, `O5_requestedCpu`, `O5_requestedMemory` |
+| S1 | `P1`, `P2`, `P3`, `C1`, `C1_max`, `C2`, `C3`, `A1`, `A2`, `A3`, `F1`, `F2_p50_B`, `F2_p95_B`, `F2_p99_B`, `F2_max_B`, `F2_p50_H`, `F2_p95_H`, `F2_p99_H`, `F2_max_H`, `F2_p99_ratio`, `F3`, `F4`, `F5`, `O1`, `O2`, `O3_cpu`, `O3_memory`, `O4`, `O5_extraComponents`, `O5_extraComponents_text`, `O5_operatorActions`, `O5_clusterWideRbac`, `O5_serviceCoupling`, `O5_requestedCpu`, `O5_requestedMemory` |
 | S2 | `E1`, `E2`, `E3_ratio`, `E3_outage`, `E4`, `R1` |
 | S3 | `U1`, `U2`, `U2_text`, `U3`, `U4`, `U5` |
 | S4 | `Q1`, `Q2`, `Q3`, `Q4_pods`, `Q4_requests`, `Q5`, `Q6`, `Q7` |
@@ -575,14 +575,18 @@ every metric are in the [code walkthrough](code-walkthrough.md#the-metrics).
 
 ### `summary.csv`
 
-`protocolVersion,kind,approach,other,metric,n,n_other,censored,min,q1,median,q3,max,ci_low,ci_high,cliffs_delta`
+`protocolVersion,kind,approach,other,metric,n,n_other,censored,min,q1,median,q3,max,ci_low,ci_high,cliffs_delta,exact_low,exact_high,exact_level`
 
 | `kind` | Rows | Content |
 |---|---|---|
 | `count` | per approach | `runs`, `valid`, `invalid`, and each of the six flags. Flags are counted over valid runs only |
-| `metric` | per approach and metric column | n, min, quartiles, median, max and the 95 % bootstrap interval of the median, over valid runs |
+| `metric` | per approach and metric column | n, min, quartiles, median, max, the 95 % bootstrap interval of the median, and the exact order-statistic interval with its level (empty below 6 runs), over valid runs |
 | `difference` | per pair of approaches and primary metric | Difference of medians with its bootstrap interval, and Cliff's delta |
 | `sensitivity` | per approach, for A1 and F1 | The same statistics over all runs with a successful commit, valid or not |
+
+`count` and `difference` rows leave the three `exact_` columns empty. Which
+difference counts as a finding is decided in the
+[analysis rule](../docs/DECISIONS.md#2026-12-06-the-analysis-estimates-differences-and-counts-one-only-when-it-is-large).
 
 F4 is the one value that depends on the other runs of the folder: its threshold
 is the median `F2_p99_B` of the valid runs. It is filled when the folder is

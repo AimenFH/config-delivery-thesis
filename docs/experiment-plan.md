@@ -204,6 +204,12 @@ run, as they do today. The background load is then the same for everyone.
 Each approach is measured in one configuration, tuned by the same rule: the
 fastest setting that gave no stale replica and no failed request in pilot runs.
 Way A's 5 s `preStop` and Way B's 90 s `refreshDelay` already follow it.
+Since 2026-12-06 every setting that differs between Ways names its source in one
+table: tool default, Kubernetes default, common practice, documented fix, or this
+tuning rule where the tool leaves the value to the user
+([decision](DECISIONS.md#2026-12-06-every-setting-of-a-way-names-the-rule-that-produced-it)).
+The 5 s `preStop` is now on all four Ways
+([decision](DECISIONS.md#2026-12-06-ways-b-and-c-get-the-same-5-s-prestop-as-ways-a-and-d)).
 
 ## The five criteria
 
@@ -237,6 +243,7 @@ minus intended send time.
 | | F2 | Latency percentiles | p50, p95, p99 and max for `B` and for `H`, and the ratio of the two p99 values | ms |
 | | F3 | Worst second | Highest p95 of any 1 s bucket in `H` | ms |
 | | F4 | Excess slow requests at a shared threshold | As F1, with θ the median p99 of `B` over the valid runs of the campaign, one value for every approach. Compares approaches within one campaign only. Added on 2026-12-06, before the full campaigns ([decision](DECISIONS.md#2026-12-06-f4-counts-slow-requests-against-one-threshold-per-campaign)) | count |
+| | F5 | Baseline noise | As F1 inside `B`: θ the p99 of the first half of `B`, slow requests counted in the second half, minus 1 %. The value F1 takes when nothing changes. Added on 2026-12-06 ([decision](DECISIONS.md#2026-12-06-f5-measures-the-noise-of-f1-inside-the-baseline)) | count |
 | 5 Operational overhead | O1, primary | Infrastructure CPU | CPU seconds used by the approach's infrastructure pods over `B` and `H`, from cumulative kubelet counters, as mean millicores | mCPU |
 | | O2, primary | Infrastructure memory | Highest summed working set of those pods | MiB |
 | | O3 | Workload cost | The same two figures for the probe-service pods | mCPU, MiB |
@@ -458,14 +465,21 @@ Two consequences:
 
 - Per approach and metric: n, min, first quartile, median, third quartile, max,
   and a 95 % bootstrap interval of the median (10 000 resamples, seed stored).
+  Since 2026-12-06 also an exact interval from order statistics with its level,
+  for 10 runs the 2nd to the 9th value at 97.9 %
+  ([decision](DECISIONS.md#2026-12-06-summarycsv-adds-an-exact-interval-of-the-median)).
 - Between two approaches, on the primary metrics: difference of medians with a
   bootstrap interval, and Cliff's delta as effect size.
 - Censored P1 values enter as greater than `H`. The median stays defined while
   fewer than half are censored.
 - No normality assumption. Scenario 1 shows why: Way B's window is 0 in most runs.
-- S2 and S3 have 10 runs each. Their main results are counts and flags (exposed
-  replicas, lost update) that are expected to be the same in every run. If they
-  vary between runs, raise the number to 20.
+- S2 to S5 have 10 runs each. Their main results are counts and flags (exposed
+  replicas, lost update), reported as "x of 10 runs". The number is fixed before
+  the campaigns and is not raised after seeing the data
+  ([decision](DECISIONS.md#2026-12-06-s2-to-s5-keep-10-valid-runs-fixed-before-the-campaigns)).
+- The analysis is descriptive, without p-values. A difference on a primary metric
+  counts when its interval excludes 0 and |Cliff's delta| is at least 0.474
+  ([decision](DECISIONS.md#2026-12-06-the-analysis-estimates-differences-and-counts-one-only-when-it-is-large)).
 - 20 runs instead of 15 narrow the interval of the median at the cost of about
   100 minutes. The differences seen so far (1.6 s, 28 s, 90 s) are far larger than
   the spread, so 15 would also be defensible.
@@ -512,7 +526,7 @@ are measured again on the new image. That costs one night of machine time.
 | One image carries the client libraries of all approaches | Way A and B pods hold unused libraries. A new library forces a re-run | Equal for all, digest in the fingerprint |
 | Overhead is partly declared | Human effort, upgrades and failure handling are not measured | O5 marked as declared, discussed in the text |
 | Runs of one night share the machine state | Runs are not fully independent | Randomized blocks, fresh deployment per run |
-| Fixed versions: Spring Boot 3.3.4, Spring Cloud 2023.0.3, Kubernetes 1.37 | Other versions may behave differently | In the fingerprint |
+| Fixed versions of Spring Boot, Spring Cloud and Kubernetes (Spring Boot 3.3.4 in version 1, 4.2 since 2026-11-23) | Other versions may behave differently | The versions of a campaign are in its `fingerprint.json` |
 
 ## Decisions
 
