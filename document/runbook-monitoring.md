@@ -34,6 +34,18 @@ Expected result: one line per object, `created` the first time and `unchanged` o
 `configured` later. The file `00-namespace.yaml` has its number so that the
 namespace is applied before the objects in it.
 
+The dashboards are JSON files in `deploy/monitoring/dashboards/`, one per
+dashboard. The command above does not read that folder. Load them as the
+ConfigMap `grafana-dashboards`:
+
+```bash
+kubectl create configmap grafana-dashboards -n monitoring --from-file=deploy/monitoring/dashboards/ --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Expected result: `configmap/grafana-dashboards created`, later `configured`. Run
+the same command after every change of a dashboard file. How to change a
+dashboard is in the [dashboards runbook](runbook-grafana-dashboards.md).
+
 ```bash
 kubectl -n monitoring rollout status statefulset/loki --timeout=240s
 ```
@@ -92,22 +104,32 @@ hand, after a campaign has ended.
 bash tools/loki-load.sh results/raw/20261119-232500_s3-smoke
 ```
 
-Expected result, two lines per run:
+Expected result, three lines per run:
 
 ```
-Loaded 20261120-000019_way-c_b01_a1: 18001 requests, 5 steps
-  http://localhost:3000/d/run-results/run-results?var-run=20261120-000019_way-c_b01_a1&from=1795129390389&to=1795129753390
+Loaded 20261205-013734_way-b_b01_a1: 18001 requests, 2 steps
+  metrics loaded
+  http://localhost:3000/d/run-results/run-results?var-run=20261205-013734_way-b_b01_a1&from=1796431231336&to=1796431594338
 ```
+
+The metrics line is the row of the run in `runs.csv`, sent as it is. A campaign
+folder without `runs.csv` prints `No runs.csv in <folder>, the metrics are not
+loaded` once and loads the rest.
 
 The script opens its own connection to Loki on port 3100 and closes it at the end.
-Loading five runs took about 4 s. A second call prints `Already in Loki` for every
-run and sends nothing.
+Loading five runs took about 4 s. A second call prints `Already in Loki` and
+`metrics already in Loki` for every run and sends nothing.
 
 ## 5. Look at a run
 
 Open one of the printed addresses, or open
 `http://localhost:3000/d/run-results/run-results` and click a run id in the table
 at the top. The page then shows that run with its own time range.
+
+The newer dashboard "Run detail" at `http://localhost:3000/d/run-detail` shows
+the same panels and adds dropdowns for campaign, scenario, Way and run and the
+metrics of the run from `runs.csv`. It is described in the
+[dashboards runbook](runbook-grafana-dashboards.md#look-at-a-run).
 
 | Panel | What it shows |
 |---|---|
@@ -122,6 +144,45 @@ The orange dashed lines in the charts are the scenario steps. The switch
 **Scenario steps** at the top hides them.
 
 The last panel is empty for a run that happened before Alloy was installed.
+
+## Prometheus, only while exploring
+
+Prometheus feeds the dashboards "Service inside" and "Cluster resources". It
+scrapes `/actuator/prometheus` of every probe-service pod every 5 s and the
+cAdvisor of every kind node every 10 s. It lives in its own folder, so step 1
+does not install it, and it must be off during a measured campaign.
+
+Switch it on:
+
+```bash
+kubectl apply -f deploy/monitoring/prometheus/
+```
+
+```bash
+kubectl -n monitoring rollout status deployment/prometheus --timeout=240s
+```
+
+Expected result: `deployment "prometheus" successfully rolled out`. The panels
+fill from that moment on; Prometheus keeps nothing from before it started.
+
+Switch it off before a campaign:
+
+```bash
+kubectl delete -f deploy/monitoring/prometheus/
+```
+
+Expected result: six lines ending in `deleted`. The data is gone with the pod,
+because Prometheus has no volume. The data source in Grafana stays and its
+panels show "No data".
+
+Check that it scrapes, through its own port-forward:
+
+```bash
+kubectl -n monitoring port-forward svc/prometheus 9090:9090
+```
+
+Then open `http://localhost:9090/targets`. Expected: 3 targets of
+`probe-service` and 4 of `cadvisor`, all `UP`.
 
 ## Check that it works
 
@@ -156,7 +217,7 @@ Expected result: the five names `config-server`, `config-watcher`,
 | A panel stays empty for a minute after a change of a dashboard file | Grafana reads the files every 30 s and the cluster needs up to a minute to pass a changed ConfigMap to the pod | Wait and reload the page |
 | `Loaded` instead of `Already in Loki` on a second load, and a run counts twice | Loki did not find the first load. This happened when `query_store_max_look_back_period: -1` was missing in `deploy/monitoring/loki.yaml` | Check the setting. Then remove the loaded results, see below |
 | `Loki push failed with status 429` | Loki refused the amount of data. The exporter has tried six times | Wait a minute and load again. Runs that are already in Loki are skipped |
-| The pod timeline shows grey bars with the label `-∞+` | The panel has a `thresholds` block, which Grafana 13.3.1 puts before the value mappings | Remove the block from the panel in `grafana-dashboards.yaml` |
+| The pod timeline shows grey bars with the label `-∞+` | The panel has a `thresholds` block, which Grafana 13.3.1 puts before the value mappings | Remove the block from the panel in its file in `deploy/monitoring/dashboards/` |
 
 ### Remove loaded results
 

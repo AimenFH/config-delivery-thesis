@@ -237,6 +237,17 @@ kubectl -n thesis get pods
 Whatever is deployed in `thesis` is deleted by the first run. No other runner
 process may be running against port 30080.
 
+Prometheus must be off, because it scrapes the probe-service pods every 5 s and
+that load is not part of the measured setup:
+
+```bash
+kubectl -n monitoring get deployment prometheus
+```
+
+Expected result: `Error from server (NotFound)`. If it is there, remove it with
+`kubectl delete -f deploy/monitoring/prometheus/`, see the
+[monitoring runbook](runbook-monitoring.md#prometheus-only-while-exploring).
+
 ## Run a smoke campaign
 
 A smoke campaign checks that everything works. Its numbers are not results.

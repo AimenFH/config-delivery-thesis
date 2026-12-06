@@ -67,6 +67,7 @@ follow [the Way A runbook](runbook-way-a.md#3-run-the-experiment).
 | [Runbook: Way A experiment](runbook-way-a.md) | set up the cluster and run Way A by hand |
 | [Runbook: Way D with Argo CD and Helm](runbook-way-d.md) | install Argo CD, put the Helm chart into Git and change a configuration through a commit |
 | [Runbook: logs and results in Grafana](runbook-monitoring.md) | install Loki, Alloy and Grafana, read the pod logs, load a campaign and look at a run |
+| [Runbook: Grafana dashboards](runbook-grafana-dashboards.md) | read the five dashboards, add a dropdown or a panel, keep the change in its file, take a figure |
 | [Code walkthrough](code-walkthrough.md) | learn the code: every class, every metric with a worked example, one run from `main` to `summary.csv` |
 | [Experiment plan](../docs/experiment-plan.md) | read the specification of protocol version 1 |
 | [Design decisions](../docs/DECISIONS.md) | see each decision with the alternatives I rejected |
@@ -97,6 +98,7 @@ Journal entries:
 | [18](journal/18-first-smoke-run-on-protocol-version-4.md) | First smoke run on protocol version 4 |
 | [19](journal/19-fair-and-realistic-rule.md) | A rule for fair and realistic |
 | [20](journal/20-method-review-fixes.md) | A method review, and nine fixes before the full campaigns |
+| [21](journal/21-grafana-dashboards.md) | Grafana dashboards, built step by step |
 
 ## Project status
 
@@ -124,7 +126,7 @@ State on 2026-12-06.
 | Scenario S5 invalid configuration and pod restart | Defined on 2026-11-21: scenario file, two campaign files, the new step `deleteReadyPod` with unit tests, metrics of S2. Smoke campaign run on 2026-11-21 with four approaches: 4 runs, all VALID. Ways A and D served with 2 replicas after the pod start, see [journal entry 11](journal/11-scenarios-from-incident-reports.md#s5). Run again on 2026-11-28 with the database: 4 runs, all VALID, same pattern, see [journal entry 12](journal/12-database-behind-the-probe-service.md#s5-invalid-configuration-and-pod-restart), and the [decision entry](../docs/DECISIONS.md#2026-11-21-s5-deletes-a-ready-pod-while-the-invalid-configuration-waits-at-the-source) |
 | Smoke campaigns on protocol version 4 | Run on 2026-12-05, overnight: S1 to S5 and the S1 hardened control, 31 runs, all VALID, no campaign repeated. S3 ran with 1 block instead of the 3 of step L1, and the campaigns are not yet in Loki, see [journal entry 18](journal/18-first-smoke-run-on-protocol-version-4.md) |
 | Full campaigns S1 to S5 | Not run. They are the last step, together with the decision model, and need about 31 hours with four approaches, about 44 hours with the hardened variants and the longer S3 of protocol version 4. They wait for the open points in journal entries [07](journal/07-way-b-gate-deadlock.md#open-points), [08](journal/08-open-points-in-the-runner.md#open-points), [09](journal/09-loki-and-grafana.md#open-points), [10](journal/10-way-d-argo-cd-and-helm.md#open-points) and [11](journal/11-scenarios-from-incident-reports.md#open-points) |
-| Logs and results in Grafana with Loki and Alloy | Working in the namespace `monitoring`: pod logs of `thesis` and `platform`, two dashboards, results loaded with `tools/loki-load.sh`. No campaign has run with it yet, see [journal entry 09](journal/09-loki-and-grafana.md) |
+| Logs and results in Grafana with Loki and Alloy | Working in the namespace `monitoring`: pod logs of `thesis` and `platform`, results loaded with `tools/loki-load.sh`, metrics of every run included. The smoke campaigns of 5 December are loaded. All five dashboards are built: Run detail, Way comparison and Logs from Loki, Service inside and Cluster resources from Prometheus, which runs only while exploring, see [journal entry 09](journal/09-loki-and-grafana.md) and [21](journal/21-grafana-dashboards.md) |
 | Database | Built on 2026-11-23: PostgreSQL 17.2 in the namespace `data`, probe-service 0.3.0 on Spring Boot 4.2 writes one row per `GET /probe`, all four Ways get the settings from the Secret `probe-db`. Applied by hand. Since 2026-11-28 the runner empties the table `probe_request` before every run and stops the campaign if that fails, see the [decision entry](../docs/DECISIONS.md#2026-11-28-the-runner-empties-the-probe_request-table-before-every-run). Run in the smoke campaigns S1 to S5 of 2026-11-28. Ways A and D take 8 to 17 s longer to converge or recover than with 0.2.0, see [journal entry 12](journal/12-database-behind-the-probe-service.md#smoke-campaigns-s2-to-s5-with-the-database) |
 | Metrics with Prometheus | Not built. The runner reads resource data from the kubelet itself |
 | Angular dashboard | Planned, last |

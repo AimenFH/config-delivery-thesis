@@ -1,0 +1,791 @@
+{
+  "uid": "way-comparison",
+  "title": "Way comparison",
+  "description": "The Ways side by side on the metrics of runs.csv, for one campaign and scenario",
+  "tags": [
+    "thesis"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "",
+  "schemaVersion": 42,
+  "links": [
+    {
+      "title": "Run detail",
+      "type": "link",
+      "url": "/d/run-detail/run-detail?from=now-7d&to=now",
+      "icon": "dashboard",
+      "keepTime": false,
+      "includeVars": false
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "allowCustomValue": false,
+        "current": {},
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Campaign",
+        "multi": false,
+        "name": "campaign",
+        "options": [],
+        "query": {
+          "label": "campaign",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{job=\"runner\", kind=\"metrics\"}",
+          "type": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 2,
+        "type": "query"
+      },
+      {
+        "allowCustomValue": false,
+        "current": {},
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Scenario",
+        "multi": false,
+        "name": "scenario",
+        "options": [],
+        "query": {
+          "label": "scenario",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{job=\"runner\", kind=\"metrics\", campaign=\"$campaign\"}",
+          "type": 1
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": [
+            "P1",
+            "C1",
+            "A1",
+            "F1",
+            "O1"
+          ],
+          "value": [
+            "P1",
+            "C1",
+            "A1",
+            "F1",
+            "O1"
+          ]
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Metrics",
+        "multi": true,
+        "name": "metric",
+        "options": [
+          {
+            "selected": true,
+            "text": "P1",
+            "value": "P1"
+          },
+          {
+            "selected": false,
+            "text": "P2",
+            "value": "P2"
+          },
+          {
+            "selected": true,
+            "text": "C1",
+            "value": "C1"
+          },
+          {
+            "selected": false,
+            "text": "C2",
+            "value": "C2"
+          },
+          {
+            "selected": true,
+            "text": "A1",
+            "value": "A1"
+          },
+          {
+            "selected": true,
+            "text": "F1",
+            "value": "F1"
+          },
+          {
+            "selected": false,
+            "text": "F4",
+            "value": "F4"
+          },
+          {
+            "selected": false,
+            "text": "F5",
+            "value": "F5"
+          },
+          {
+            "selected": true,
+            "text": "O1",
+            "value": "O1"
+          },
+          {
+            "selected": false,
+            "text": "O2",
+            "value": "O2"
+          },
+          {
+            "selected": false,
+            "text": "E1",
+            "value": "E1"
+          },
+          {
+            "selected": false,
+            "text": "E2",
+            "value": "E2"
+          },
+          {
+            "selected": false,
+            "text": "E3_ratio",
+            "value": "E3_ratio"
+          },
+          {
+            "selected": false,
+            "text": "E3_outage",
+            "value": "E3_outage"
+          },
+          {
+            "selected": false,
+            "text": "E4",
+            "value": "E4"
+          },
+          {
+            "selected": false,
+            "text": "R1",
+            "value": "R1"
+          },
+          {
+            "selected": false,
+            "text": "U1",
+            "value": "U1"
+          },
+          {
+            "selected": false,
+            "text": "U2",
+            "value": "U2"
+          },
+          {
+            "selected": false,
+            "text": "U3",
+            "value": "U3"
+          },
+          {
+            "selected": false,
+            "text": "U4",
+            "value": "U4"
+          },
+          {
+            "selected": false,
+            "text": "U5",
+            "value": "U5"
+          },
+          {
+            "selected": false,
+            "text": "Q1",
+            "value": "Q1"
+          },
+          {
+            "selected": false,
+            "text": "Q2",
+            "value": "Q2"
+          },
+          {
+            "selected": false,
+            "text": "Q3",
+            "value": "Q3"
+          },
+          {
+            "selected": false,
+            "text": "Q4_pods",
+            "value": "Q4_pods"
+          },
+          {
+            "selected": false,
+            "text": "Q4_requests",
+            "value": "Q4_requests"
+          },
+          {
+            "selected": false,
+            "text": "Q5",
+            "value": "Q5"
+          },
+          {
+            "selected": false,
+            "text": "Q6",
+            "value": "Q6"
+          },
+          {
+            "selected": false,
+            "text": "Q7",
+            "value": "Q7"
+          }
+        ],
+        "query": "P1,P2,C1,C2,A1,F1,F4,F5,O1,O2,E1,E2,E3_ratio,E3_outage,E4,R1,U1,U2,U3,U4,U5,Q1,Q2,Q3,Q4_pods,Q4_requests,Q5,Q6,Q7",
+        "skipUrlSync": false,
+        "type": "custom",
+        "allowCustomValue": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "text",
+      "title": "How to read this dashboard",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "One bar group per Way: the smallest run, the median and the largest run of the chosen metric, read from the `runs.csv` line of every run (`kind=\"metrics\"` in Loki).\n\nChoose the metrics at the top. The scenarios have their own metrics: **S1** P1, C1, A1, F1, O1, O2, F4; **S2 and S5** E1, E2, E3_outage, R1; **S3** U1 to U5; **S4** Q1 to Q7.\n\nA censored value counts with its bound, so a median with censored runs is a lower bound. The right panel says how many runs of a Way are censored. With an even number of runs the median here is the mean of the two middle runs; the thesis numbers come from `summary.csv`."
+      },
+      "id": 1
+    },
+    {
+      "type": "table",
+      "title": "Runs per Way and verdict",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 6
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (approach, verdict) (count_over_time({job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"} | json [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "verdict",
+            "rowField": "approach",
+            "valueField": "Value #A",
+            "emptyValue": "zero"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "approach\\verdict": "Way"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 2
+    },
+    {
+      "type": "row",
+      "title": "$metric",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 3,
+      "repeat": "metric"
+    },
+    {
+      "type": "barchart",
+      "title": "$metric: smallest, median and largest run per Way",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 16,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "min_over_time({job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"} | json | __error__=\"\" | unwrap $metric | __error__=\"\" [$__range]) by (approach)",
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.5, {job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"} | json | __error__=\"\" | unwrap $metric | __error__=\"\" [$__range]) by (approach)",
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max_over_time({job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"} | json | __error__=\"\" | unwrap $metric | __error__=\"\" [$__range]) by (approach)",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "approach": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "approach": "Way",
+              "Value #A": "Smallest",
+              "Value #B": "Median",
+              "Value #C": "Largest"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Way"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8e8e8e"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Median"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3274D9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Smallest"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#c7c7c7"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Way",
+        "orientation": "horizontal",
+        "groupWidth": 0.75,
+        "barWidth": 0.9,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 4
+    },
+    {
+      "type": "table",
+      "title": "$metric: runs per Way, and how many are censored",
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (approach) (count_over_time({job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"} | json | $metric=~\".+\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (approach) (count_over_time({job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"} | json | ${metric}_censored=\"true\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "approach": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            },
+            "renameByName": {
+              "approach": "Way",
+              "Value #A": "Runs with a value",
+              "Value #B": "Censored"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Way"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Censored"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 5
+    },
+    {
+      "type": "row",
+      "title": "All runs",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "id": 7
+    },
+    {
+      "type": "table",
+      "title": "Every run of this scenario (from runs.csv). Click a run id to open it in Run detail",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{job=\"runner\", kind=\"metrics\", campaign=\"$campaign\", scenario=\"$scenario\"}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "Line",
+            "format": "json",
+            "replace": true,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "protocolVersion": true,
+              "position": true
+            },
+            "indexByName": {
+              "run_id": 0,
+              "approach": 1,
+              "block": 2,
+              "attempt": 3,
+              "verdict": 4
+            },
+            "renameByName": {
+              "approach": "Way"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Way"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "run_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open this run in Run detail",
+                    "url": "/d/run-detail/run-detail?var-campaign=${campaign}&var-scenario=${scenario}&var-approach=${__data.fields.Way}&var-run_id=${__data.fields.run_id}&from=now-7d&to=now"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 300
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "VALID": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "INVALID": {
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "id": 6
+    }
+  ]
+}

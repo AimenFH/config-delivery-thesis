@@ -2393,6 +2393,102 @@ are expected to keep their order.
 
 ---
 
+## 2026-12-06: The Loki export also sends the metrics of every run from runs.csv
+
+**Problem.** The Grafana dashboards should show P1, C1, A1, F1 and the other
+metrics of a run, and compare the Ways on them. Loki had the requests, the steps
+and a run line with the time range, but no metric value. The values existed only
+in `runs.csv` and `summary.csv` on my Mac.
+
+**Rejected.**
+- Recomputing the metrics in LogQL from the request lines. The numbers could
+  differ from the runner's definitions, and the thesis tables would then disagree
+  with the dashboards.
+- A Grafana plugin that reads the CSV files. The files are on the Mac, not in
+  the cluster, and it adds a plugin to learn and keep.
+- Running `--evaluate` during the export. It rewrites `runs.csv` and
+  `summary.csv` with today's code, so the export would change the results of an
+  old campaign.
+
+**Chosen.** `--loki` reads `runs.csv` as it is and sends one line per run in a
+fourth stream, `kind="metrics"`, with the same other labels. The line has every
+non empty cell of the row, numbers as numbers. A censored value such as
+`>149945.3` becomes the number with `<column>_censored: true`, and the word
+`censored` becomes `null` with the same mark. The exporter asks Loki for the
+metrics stream of a run on its own, so a run loaded before can get its metrics
+later. A campaign without `runs.csv` is loaded without metrics and says so.
+
+**Cost.** Loki holds a copy of `runs.csv`. If a campaign is evaluated again, the
+copy in Loki is old, and the exporter does not notice because it only checks
+that a metrics line exists. Before a campaign is evaluated again, its streams in
+Loki have to be deleted first. The tables and figures of the thesis still come
+from `runs.csv` and `summary.csv`, not from Loki.
+
+---
+
+## 2026-12-06: Every Grafana dashboard is its own JSON file
+
+**Problem.** The two dashboards were written inline as JSON inside
+`deploy/monitoring/grafana-dashboards.yaml`. Five dashboards of several hundred
+lines each would make that file hard to read and to diff. Grafana has no volume,
+so a dashboard saved only in the UI is lost when the pod restarts, and I build
+the dashboards in the UI to learn.
+
+**Rejected.**
+- Keeping the JSON inline in the YAML. Every export from the UI would have to be
+  indented by hand into a YAML block.
+- A volume for Grafana. Dashboards saved in the UI would survive, but they would
+  not be in Git, and a new cluster would start without them.
+- The Grafana operator or a sidecar that collects ConfigMaps. One more component
+  to learn for five files.
+
+**Chosen.** One file per dashboard in `deploy/monitoring/dashboards/<uid>.json`,
+exactly as Grafana exports it. `kubectl create configmap grafana-dashboards
+--from-file=deploy/monitoring/dashboards/` builds the ConfigMap from the folder.
+`grafana-dashboards.yaml` keeps only the provider, with `allowUiUpdates: false`,
+so the file stays the one source.
+
+**Cost.** `kubectl apply -f deploy/monitoring/` no longer creates the dashboards;
+the install needs the second command, written in the
+[monitoring runbook](../document/runbook-monitoring.md#1-install). A change in
+the UI must be exported and written to the file before it counts, see the
+[dashboards runbook](../document/runbook-grafana-dashboards.md#keep-a-change).
+
+---
+
+## 2026-12-06: Prometheus runs only while exploring, from plain files, with no custom metric
+
+**Problem.** Two dashboards should show what Loki cannot: the JVM, the HTTP
+latency per pod and the database pool inside probe-service, and the CPU and
+memory of every pod. These numbers are only available as metrics. Collecting
+them adds load to the measured pods, and the measured setup of 5 December has no
+Prometheus.
+
+**Rejected.**
+- kube-prometheus-stack with Helm. It brings the operator, Alertmanager, node
+  exporter and kube-state-metrics, far more than two dashboards need, and a Helm
+  release to learn and keep.
+- Running Prometheus in the campaigns as well. It would scrape the measured pods
+  every 5 s and change F1 and O1 compared with the smoke runs.
+- A custom application metric such as the served configuration version. Loki
+  already has it from the runner, and it would change the image, which is part
+  of the fingerprint of every run.
+
+**Chosen.** One Deployment with a ConfigMap, a ServiceAccount and read rights on
+nodes and pods, in `deploy/monitoring/prometheus/`. It scrapes the existing
+`/actuator/prometheus` of probe-service every 5 s and the cAdvisor of each
+kubelet every 10 s, keeping eight cAdvisor metrics. No volume, three days of
+retention. `kubectl apply -f deploy/monitoring/` does not read subfolders, so
+the normal install does not start it, and the checks before a campaign require that it is absent.
+
+**Cost.** The two Prometheus dashboards show nothing about the measured
+campaigns; they only show runs I start by hand while Prometheus runs. Their
+numbers are not comparable with O1 to O3, which the runner takes from
+`kubectl top`. Grafana keeps a Prometheus data source that answers with errors
+while Prometheus is off.
+
+---
+
 <!-- Template for new entries:
 
 ## YYYY-MM-DD — <decision in one line>

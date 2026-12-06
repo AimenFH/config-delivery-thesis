@@ -99,8 +99,9 @@ whose cause is still open also goes into the open points of its journal entry.
 | 2026-11-29 | hardened setup | No runbook applied the hardened tools; a message said every approach was up | Found in review | instrument | Runbook step and message fixed | [17](journal/17-hardened-variants-built.md) |
 | 2026-12-05 | S1 smoke, Way D | F1 of 1150 in the first run, 46 in the second | A quiet first baseline (p99 10.9 ms against 13 to 15 ms) | instrument | Secondary metric F4; on 2026-12-06 the noise floor F5 | [18](journal/18-first-smoke-run-on-protocol-version-4.md) |
 | 2026-12-05 | S3 smoke, Way D | Catch-up after 400.5 s, only 20 s inside the 420 s window | The window was based on an assumed worst case of 300 s | instrument | Window 600 s for every Way | [18](journal/18-first-smoke-run-on-protocol-version-4.md) |
-| 2026-12-05 | smoke night | S3 ran 1 block instead of 3, no Loki load, the loop's rules were outside Git | Ad hoc loop | instrument | `tools/run-campaigns.sh`; S3 with 3 blocks and Loki still open | [18](journal/18-first-smoke-run-on-protocol-version-4.md) |
+| 2026-12-05 | smoke night | S3 ran 1 block instead of 3, no Loki load, the loop's rules were outside Git | Ad hoc loop | instrument | `tools/run-campaigns.sh`; S3 with 3 blocks still open. S1 and the hardened control were in Loki after all, S2 to S5 loaded on 2026-12-06 | [18](journal/18-first-smoke-run-on-protocol-version-4.md), [21](journal/21-grafana-dashboards.md) |
 | 2026-12-06 | design, Ways B and C | Ways B and C had no `preStop`, while S3 and S5 delete a pod in every Way | The sleep was added for rolling restarts, which B and C never do | instrument | Same 5 s `preStop` on all four Ways | [20](journal/20-method-review-fixes.md) |
+| 2026-12-06 | Grafana | The UI kept loading; health showed `"database": "failing"` and the pod was not ready | 512 MiB limit; the 520 MB of plugins in Grafana 13 kept the pod at its limit, so the kernel reread files all the time | instrument | Memory limit 1 GiB | [21](journal/21-grafana-dashboards.md) |
 
 ## Borderline cases
 
