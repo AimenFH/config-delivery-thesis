@@ -12,7 +12,7 @@ class MetricIdTest {
 
     @Test
     void theRegistryHoldsEveryMetricIdOfThePlan() {
-        assertEquals(List.of("P1", "P2", "P3", "C1", "C2", "C3", "A1", "A2", "A3", "F1", "F2", "F3",
+        assertEquals(List.of("P1", "P2", "P3", "C1", "C2", "C3", "A1", "A2", "A3", "F1", "F2", "F3", "F4",
                         "O1", "O2", "O3", "O4", "O5", "E1", "E2", "E3", "E4", "R1", "U1", "U2", "U3", "U4", "U5",
                         "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7"),
                 Arrays.stream(MetricId.values()).map(Enum::name).toList());
@@ -48,6 +48,7 @@ class MetricIdTest {
                         "Inconsistency window|ms", "Client-visible reversions|count", "Pod regressions|count",
                         "Failed-request ratio|ratio", "Longest outage|ms", "Lowest serving replicas|count",
                         "Excess slow requests|count", "Latency percentiles|ms", "Worst second|ms",
+                        "Excess slow requests at a shared threshold|count",
                         "Infrastructure CPU|mCPU", "Infrastructure memory|MiB", "Workload cost|mCPU, MiB",
                         "Pods replaced|count", "Declared facts|table",
                         "Exposed replicas|count", "Exposed requests|count",

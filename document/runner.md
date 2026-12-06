@@ -7,7 +7,7 @@ service is the object under study; the runner only observes it.
 
 Status: the runner runs whole campaigns. Since 2026-11-29 the smoke and the full
 campaigns use protocol version 4: each run has only the tools of its own
-approach, S3 is observed until 420 s after `infraUp`, a trigger that failed in
+approach, S3 is observed until 600 s after `infraUp` (420 s until 2026-12-06), a trigger that failed in
 the outage is repeated, and the hardened variants of Ways A, B and C run where
 their setting acts. A campaign takes one scenario, runs its approaches in
 randomized blocks from a fresh deployment, writes the raw data of every run and
@@ -204,7 +204,7 @@ Versions 1 to 3 stay for reading the old results. The runner refuses a file name
 | `workload` | object | Fixed fields that `InvariantCheck` compares with the live objects |
 | `database` | object | Where the runner empties the request table before every run |
 | `infrastructureScope` | missing (`run` in versions 3 and 4) | `all` or missing: the tools of every approach run in every run. `run`: in each run only the tools of the approach under test run, the others are at 0 replicas |
-| `observationSecondsAfterInfraUp` | missing (420 in version 4) | A run with an `infraUp` step ends this long after the start of `infraUp`, instead of `observationSeconds` after the last step. `H` stays 150 s |
+| `observationSecondsAfterInfraUp` | missing (600 in version 4, 420 until 2026-12-06) | A run with an `infraUp` step ends this long after the start of `infraUp`, instead of `observationSeconds` after the last step. `H` stays 150 s |
 | `repeatFailedTriggers` | missing (`intervalSeconds` 5, `deadlineSeconds` 60 in version 4) | After `infraUp`, repeat every `trigger` that failed between `infraDown` and `infraUp`, see step 7 below |
 
 The `workload` block: image `probe-service:0.3.0`, container `probe`, requests
@@ -386,7 +386,7 @@ One run, with the step numbers of the plan:
 | 5 | `InvariantCheck`, the database pod `data/postgres-0` with the condition `Ready`, the infrastructure Deployments up (versions 1 and 2: of all approaches; versions 3 and 4: only of this approach, the others at 0 desired and 0 existing replicas), the same image id as in the first run, steady state | Campaign stops |
 | 6 | Read the pod lists and the infrastructure state, start a new clock, the load and the resource sampler | |
 | 7 | Execute the steps of the scenario, the first one at 90 s. With `repeatFailedTriggers` (version 4): right after `infraUp`, wait for `rollout status` of the approach's tools and for its `readyCheck`, then repeat each `trigger` that failed during the outage every 5 s until it exits 0 or 60 s have passed. The attempts are stored as `repeats` on the commit's step record | A failed core step stops the campaign, and so does a tool that does not report ready before the repeat. A failed `commit` makes the run INVALID. A failed `trigger` makes it INVALID unless the commit lies between `infraDown` and `infraUp`; under version 4 that commit also needs a successful repeat |
-| 8 | Keep the load until 150 s after the start of the last step, or, in version 4, until 420 s after the start of `infraUp` | |
+| 8 | Keep the load until 150 s after the start of the last step, or, in version 4, until 600 s after the start of `infraUp` | |
 | 9 | Stop load and sampler, restore the infrastructure, read pod list and events, evaluate, save the four run files | Campaign stops after saving |
 
 Steady state means two snapshots of 60 requests each, taken 10 s apart, in which
@@ -583,6 +583,11 @@ every metric are in the [code walkthrough](code-walkthrough.md#the-metrics).
 | `metric` | per approach and metric column | n, min, quartiles, median, max and the 95 % bootstrap interval of the median, over valid runs |
 | `difference` | per pair of approaches and primary metric | Difference of medians with its bootstrap interval, and Cliff's delta |
 | `sensitivity` | per approach, for A1 and F1 | The same statistics over all runs with a successful commit, valid or not |
+
+F4 is the one value that depends on the other runs of the folder: its threshold
+is the median `F2_p99_B` of the valid runs. It is filled when the folder is
+evaluated, after the campaign or with `--evaluate`, and stays empty in the meta
+file of a single run.
 
 A censored value counts as larger than every number. A median or bound that lands
 on one is written as `censored`. Columns that hold only text

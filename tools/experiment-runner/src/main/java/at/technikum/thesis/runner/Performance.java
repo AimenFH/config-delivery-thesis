@@ -27,11 +27,14 @@ final class Performance {
     }
 
     static Double excessSlowRequests(List<Observation> observations, Interval baseline, Interval interval) {
-        Double threshold = percentile(latencies(observations, baseline), THRESHOLD_PERCENTILE);
-        if (threshold == null) {
+        return excessSlowRequests(latencies(observations, interval),
+                percentile(latencies(observations, baseline), THRESHOLD_PERCENTILE));
+    }
+
+    static Double excessSlowRequests(double[] latencies, Double threshold) {
+        if (threshold == null || latencies == null) {
             return null;
         }
-        double[] latencies = latencies(observations, interval);
         long slow = 0;
         for (double latency : latencies) {
             if (latency > threshold) {

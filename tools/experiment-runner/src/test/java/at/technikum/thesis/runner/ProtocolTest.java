@@ -130,7 +130,7 @@ class ProtocolTest {
 
         assertEquals(List.of(), versionFour.problems());
         assertEquals(Fixtures.protocolWith(tree -> {
-            tree.put("protocolVersion", 4).put("infrastructureScope", "run").put("observationSecondsAfterInfraUp", 420);
+            tree.put("protocolVersion", 4).put("infrastructureScope", "run").put("observationSecondsAfterInfraUp", 600);
             tree.putObject("repeatFailedTriggers").put("intervalSeconds", 5).put("deadlineSeconds", 60);
             tree.withArray("approaches").add("approaches/way-a-hardened/approach.json")
                     .add("approaches/way-b-hardened/approach.json").add("approaches/way-c-hardened/approach.json");

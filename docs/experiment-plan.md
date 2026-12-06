@@ -236,6 +236,7 @@ minus intended send time.
 | 4 Performance impact | F1, primary | Excess slow requests | With θ the p99 latency of `B` in the same run: successful requests in `H` slower than θ, minus 1 % of the successful requests in `H` | count |
 | | F2 | Latency percentiles | p50, p95, p99 and max for `B` and for `H`, and the ratio of the two p99 values | ms |
 | | F3 | Worst second | Highest p95 of any 1 s bucket in `H` | ms |
+| | F4 | Excess slow requests at a shared threshold | As F1, with θ the median p99 of `B` over the valid runs of the campaign, one value for every approach. Compares approaches within one campaign only. Added on 2026-12-06, before the full campaigns ([decision](DECISIONS.md#2026-12-06-f4-counts-slow-requests-against-one-threshold-per-campaign)) | count |
 | 5 Operational overhead | O1, primary | Infrastructure CPU | CPU seconds used by the approach's infrastructure pods over `B` and `H`, from cumulative kubelet counters, as mean millicores | mCPU |
 | | O2, primary | Infrastructure memory | Highest summed working set of those pods | MiB |
 | | O3 | Workload cost | The same two figures for the probe-service pods | mCPU, MiB |

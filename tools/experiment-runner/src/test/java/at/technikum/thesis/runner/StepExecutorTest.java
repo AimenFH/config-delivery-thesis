@@ -510,14 +510,14 @@ class StepExecutorTest {
     }
 
     @Test
-    void under_protocol_four_s3_ends_420_s_after_infra_up() throws Exception {
+    void under_protocol_four_s3_ends_600_s_after_infra_up() throws Exception {
         Scenario scenario = Scenario.read(Fixtures.ROOT.resolve("scenarios/s3-infra-outage.json"));
 
         StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
 
         assertEquals(210_000.0, timeline.steps().get(3).startedAt());
-        assertEquals(630_000, timeline.runEndAt());
-        assertTrue(log.contains("wait 420000 until 630000"), log.toString());
+        assertEquals(810_000, timeline.runEndAt());
+        assertTrue(log.contains("wait 600000 until 810000"), log.toString());
     }
 
     @Test
@@ -543,9 +543,9 @@ class StepExecutorTest {
         assertEquals(List.of(210_000.0, 215_000.0), repeats.stream().map(ChangeTrigger.Result::startedAt).toList());
         assertEquals(List.of(SCALE_SERVER_BACK, SCALE_RABBIT_BACK, READY_SERVER, READY_RABBIT,
                 "approach trigger v2 1000", "wait 4960 until 215000", "approach trigger v2 1000",
-                "wait 414960 until 630000", "measurement stopped"),
+                "wait 594960 until 810000", "measurement stopped"),
                 log.subList(log.indexOf(SCALE_SERVER_BACK), log.size()));
-        assertEquals(630_000, timeline.runEndAt());
+        assertEquals(810_000, timeline.runEndAt());
     }
 
     @Test
@@ -555,7 +555,7 @@ class StepExecutorTest {
         StepExecutor.Timeline timeline = executor(Fixtures.protocolV4()).run(scenario, stopMeasurement);
 
         assertNull(timeline.steps().get(1).repeats());
-        assertEquals(List.of(SCALE_SERVER_BACK, SCALE_RABBIT_BACK, "wait 420000 until 630000", "measurement stopped",
+        assertEquals(List.of(SCALE_SERVER_BACK, SCALE_RABBIT_BACK, "wait 600000 until 810000", "measurement stopped",
                 READY_SERVER, READY_RABBIT), log.subList(log.indexOf(SCALE_SERVER_BACK), log.size()));
     }
 
@@ -612,7 +612,7 @@ class StepExecutorTest {
         List<ChangeTrigger.Result> repeats = timeline.steps().get(1).repeats();
         assertEquals(13, repeats.size());
         assertEquals(270_000.0, repeats.get(12).startedAt());
-        assertEquals(630_000, timeline.runEndAt());
+        assertEquals(810_000, timeline.runEndAt());
     }
 
     @Test

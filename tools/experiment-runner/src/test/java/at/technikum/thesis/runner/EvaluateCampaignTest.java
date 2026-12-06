@@ -70,7 +70,7 @@ class EvaluateCampaignTest {
         List<String> lines = Files.readAllLines(dir.resolve("runs.csv"));
         assertEquals("protocolVersion,run_id,approach,block,position,attempt,verdict,reasons,flags,"
                 + "P1,P2,P3,C1,C1_max,C2,C3,A1,A2,A3,F1,"
-                + "F2_p50_B,F2_p95_B,F2_p99_B,F2_max_B,F2_p50_H,F2_p95_H,F2_p99_H,F2_max_H,F2_p99_ratio,F3,"
+                + "F2_p50_B,F2_p95_B,F2_p99_B,F2_max_B,F2_p50_H,F2_p95_H,F2_p99_H,F2_max_H,F2_p99_ratio,F3,F4,"
                 + "O1,O2,O3_cpu,O3_memory,O4,O5_extraComponents,O5_extraComponents_text,O5_operatorActions,"
                 + "O5_clusterWideRbac,O5_serviceCoupling,O5_requestedCpu,O5_requestedMemory", lines.get(0));
         assertEquals(List.of("20261115-200100_b01_way-a", "20261115-200800_b01_way-b", "20261115-201500_b01_way-c",
@@ -147,7 +147,60 @@ class EvaluateCampaignTest {
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("1,difference,way-a,way-c,P1,2,2,0,,,110,,,")),
                 lines.toString());
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("1,sensitivity,way-b,,A1,3,,0,0,0,0,0,0,0,0,")));
-        assertEquals(1 + 3 * 11 + 3 * 32 + 7 * 3 + 3 * 2, lines.size());
+        assertEquals(1 + 3 * 11 + 3 * 33 + 7 * 3 + 3 * 2, lines.size());
+    }
+
+    @Test
+    void f4_counts_slow_requests_against_one_threshold_from_the_valid_baselines_of_the_whole_campaign(
+            @TempDir Path dir) throws Exception {
+        sharedThresholdCampaign(dir);
+
+        Evaluator.evaluateCampaign(dir);
+
+        List<String> lines = Files.readAllLines(dir.resolve("runs.csv"));
+        List<String> header = List.of(lines.get(0).split(","));
+        int f1 = header.indexOf("F1");
+        int f4 = header.indexOf("F4");
+        List<String[]> rows = lines.subList(1, lines.size()).stream().map(line -> line.split(",")).toList();
+        assertEquals(List.of("way-a", "way-b", "way-c"), rows.stream().map(row -> row[2]).toList());
+        assertEquals(List.of("VALID", "VALID", "INVALID"), rows.stream().map(row -> row[6]).toList());
+        assertEquals(List.of("-75", "-75", "-75"), rows.stream().map(row -> row[f1]).toList());
+        assertEquals(List.of("-75", "7425", "7425"), rows.stream().map(row -> row[f4]).toList());
+        assertTrue(Files.readAllLines(dir.resolve("summary.csv")).stream()
+                .anyMatch(line -> line.startsWith("1,metric,way-b,,F4,1,,0,7425,")));
+    }
+
+    private static void sharedThresholdCampaign(Path dir) throws Exception {
+        CampaignConfig.Loaded loaded = CampaignConfig.read(Fixtures.ROOT.resolve("campaigns/s1.json"))
+                .load(Fixtures.ROOT);
+        Protocol protocol = Fixtures.protocol();
+        CampaignRecord campaign = new CampaignRecord("20261115-200000_s1", loaded.config(), protocol,
+                loaded.scenario(), APPROACHES, List.of(List.of("way-a", "way-b", "way-c")));
+        Fixtures.JSON.writerWithDefaultPrettyPrinter().writeValue(dir.resolve("campaign.json").toFile(), campaign);
+        Files.createDirectories(dir.resolve("approaches"));
+        for (String approach : APPROACHES) {
+            Files.copy(Fixtures.ROOT.resolve("approaches").resolve(approach).resolve("approach.json"),
+                    dir.resolve("approaches").resolve(approach + ".json"));
+        }
+        Evaluator evaluator = new Evaluator(protocol, loaded.scenario(), loaded.approaches());
+        ResultWriter store = new ResultWriter(dir);
+        for (RunRecord record : List.of(
+                run("20261115-200100_b01_way-a", "way-a", 1, 1, 1, latencies(2, 2)),
+                run("20261115-200800_b01_way-b", "way-b", 1, 2, 1, latencies(4, 3.5)),
+                run("20261115-201500_b01_way-c", "way-c", 1, 3, 1,
+                        replace(latencies(10, 3.5), failure(3_000))))) {
+            store.save(record, evaluator.evaluate(record));
+        }
+    }
+
+    private static List<Observation> latencies(double baseline, double observation) {
+        List<Observation> observations = new ArrayList<>();
+        for (long seq = 0; seq < 12_000; seq++) {
+            double at = seq * TestRuns.PERIOD;
+            observations.add(TestRuns.answer(seq, TestRuns.podOf(seq), at < 95_000 ? "v1" : "v2",
+                    at < 90_000 ? baseline : observation));
+        }
+        return observations;
     }
 
     @Test

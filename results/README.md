@@ -60,6 +60,9 @@ S4 and S5 in
 [journal entry 11](../document/journal/11-scenarios-from-incident-reports.md),
 and for the six campaigns of protocol version 4 in
 [journal entry 18](../document/journal/18-first-smoke-run-on-protocol-version-4.md).
+The CSV files of the two S1 campaigns of 5 December were evaluated again on
+6 December with the new column F4; no other cell changed
+([journal entry 19](../document/journal/19-fair-and-realistic-rule.md)).
 
 The raw folders of the six campaigns of protocol version 4 are 26 MB, 25 MB,
 48 MB, 14 MB, 25 MB and 11 MB. The raw folders of the six older smoke campaigns are 19 MB, 14 MB, 24 MB, 23 MB, 14 MB
@@ -97,4 +100,5 @@ They stay on disk and are left out of the statistics. If a run is bad for a
 reason the runner cannot see, record why in the journal. Do not delete or
 correct it.
 
-The copy to `aggregated/` is a manual step. The runner does not do it.
+The runner does not copy to `aggregated/`. `tools/run-campaigns.sh` does it after
+each campaign; a campaign started by hand needs the copy by hand.

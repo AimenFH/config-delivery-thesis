@@ -241,6 +241,27 @@ process may be running against port 30080.
 
 A smoke campaign checks that everything works. Its numbers are not results.
 
+All six in one go, for example overnight:
+
+```bash
+tools/run-campaigns.sh --smoke
+```
+
+The script runs them in the order of the commands below. A campaign that stops
+early (exit code 1) is started once more; exit code 2 is not repeated. Each end
+shows a macOS notification, the small files go to `results/aggregated/`, and the
+log is `results/raw/run-campaigns-<time>.log`. The rules are in the
+[decision entry](../docs/DECISIONS.md#2026-12-06-one-script-runs-all-campaigns-retries-a-stopped-campaign-once-and-never-adds-blocks).
+Expected log lines for one campaign:
+
+```
+=== 2026-12-05 00:38:11 START s1-smoke attempt 1
+=== 2026-12-05 01:37:31 END s1-smoke attempt 1 exit 0 folder 20261205-003811_s1-smoke
+=== 2026-12-05 01:37:31 copied the small files of 20261205-003811_s1-smoke to results/aggregated/20261205-003811_s1-smoke
+```
+
+To run them one by one:
+
 ```bash
 caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s1-smoke.json
 ```
@@ -360,6 +381,14 @@ The full campaigns have not been run. They come after the smoke campaigns on
 protocol version 4 and the pilot on the work laptop, see
 [journal entry 15](journal/15-final-plan-and-design-review.md#the-plan).
 
+All six in one go, with the same rules as for the smoke campaigns:
+
+```bash
+tools/run-campaigns.sh
+```
+
+One by one:
+
 ```bash
 caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar --campaign campaigns/s1.json
 ```
@@ -388,14 +417,14 @@ caffeinate -dims java -jar tools/experiment-runner/target/experiment-runner.jar 
 |---|---|---|---|---|
 | `s1` | the four default Ways | 20 | 25 | about 8.9 hours |
 | `s2` | the four default Ways, `way-b-hardened` | 10 | 25 | about 7.3 hours |
-| `s3` | the four default Ways, `way-a-hardened`, `way-c-hardened` | 10 | 25 | about 13 hours |
+| `s3` | the four default Ways, `way-a-hardened`, `way-c-hardened` | 10 | 25 | about 16 hours |
 | `s4` | the four default Ways | 10 | 25 | about 4.5 hours |
 | `s5` | the four default Ways, `way-b-hardened` | 10 | 25 | about 7.3 hours |
 | `s1-hardened-control` | the three hardened variants | 5 | 25 | about 1.7 hours |
 
 The times use 6.7 minutes per S1 run, 8.7 minutes per S2 or S5 run, and for S3
-8.7 minutes plus the 4.5 minutes of the longer observation of protocol version
-4, about 13 minutes. They grow with every repeated run, about 43 hours in
+8.7 minutes plus the 7.5 minutes of the longer observation of protocol version
+4, about 16 minutes. They grow with every repeated run, about 46 hours in
 total. The plan asks for 3 pilot blocks per scenario before each campaign. They
 are not part of the results.
 

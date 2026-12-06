@@ -1982,6 +1982,19 @@ runner has 606 tests. Re-evaluating the smoke folders of 28 and 29 November with
 the new jar gives byte-identical `runs.csv` and `summary.csv`, so versions 1 to
 3 behave as before. The three hardened descriptors are not in version 4 yet.
 
+**Update 2026-12-06.** The S3 smoke campaign of 5 December measured Way D's
+catch-up at 400.5 s after `infraUp`, above the worst case of about 300 s assumed
+above and 20 s before the end of the run. A Way D run that catches up a little
+later would be flagged `LOST_UPDATE` although nothing was lost. Following the
+rule of the [entry of 2026-12-06](#2026-12-06-every-way-runs-the-way-a-real-team-would-run-it-under-one-rule-for-all),
+the run watches Argo CD's real resync for longer instead of tuning it:
+`observationSecondsAfterInfraUp` is 600 for every Way, a correction inside
+version 4 before it is frozen. An S3 run grows from 630 s to 810 s, about 3
+minutes more per run and about 3 hours more for the full S3 campaign. The value
+is fixed from now on: a run that catches up after 600 s is reported censored and
+discussed in the text, and the window is not raised again after seeing campaign
+data.
+
 ---
 
 ## 2026-11-29: O1 and O2 count a pod for a tool only when at most two name parts follow the tool name
@@ -2010,6 +2023,116 @@ three and is not counted for `config-watcher`.
 counted; no tool of the four Ways has one. Re-evaluating the five smoke
 campaigns of 28 and 29 November gives byte-identical `runs.csv` and
 `summary.csv`.
+
+---
+
+## 2026-12-06: Every Way runs the way a real team would run it, under one rule for all
+
+**Problem.** The thesis has to be fair to the four Ways and still describe how
+they behave in practice. The two aims were met entry by entry: the trigger
+repeat of 29 November, the hardened profile, the refusal of a longer window for
+Way D only. No entry states the rule behind them, so a new change could not be
+checked against it, and the smoke run of 5 December brought three new
+proposals at once.
+
+**Rejected.**
+- Tuning every tool for speed, for example a shorter Argo CD resync or a lower
+  kubelet `syncFrequency`. It would measure settings that teams rarely use and
+  that managed clusters often do not expose.
+- Correcting a number for one Way after the fact. The proposal to report Way B's
+  P1 minus its `refreshDelay` is the case that came up: the 90 s are a real cost,
+  because without them a replica reads files the kubelet has not rewritten yet
+  (up to 77.6 s measured, entry of 2026-10-17), and Ways A and D also have built
+  in waits that nobody would subtract.
+- Changing a metric after seeing which Way it favours.
+
+**Chosen.** Every change to the setup is checked against three tests, and every
+metric against one more:
+
+1. Real settings: a Way runs with its tool's documented defaults (default
+   profile) or with the documented fix for a failure seen in the smoke runs
+   (hardened profile).
+2. Real actions: the runner does only what an operator would do and could see,
+   for example repeat a pipeline step that failed visibly.
+3. One rule for all: the behaviour of the Ways may differ, the rule that
+   produces it may not.
+4. A metric is never changed after its data has been seen. A new metric is only
+   added, announced before the full campaigns, and the existing one stays
+   primary.
+
+The thesis explains where the time goes for every Way with P1 and P2, and
+presents Way B's delay as a cost tied to the kubelet measurement.
+
+**Cost.** Some Ways look slow because their defaults are careful. The text has
+to say which part of a number is a setting and which is the mechanism, without
+correcting the number.
+
+---
+
+## 2026-12-06: F4 counts slow requests against one threshold per campaign
+
+**Problem.** F1 compares each run with the p99 of its own baseline. In the S1
+smoke campaign of 5 December the first Way D run had a quiet baseline, p99
+10.9 ms against 13 to 15 ms in the other seven runs, and F1 counted 1150 slow
+requests; the second Way D run had 46. One quiet minute decides the value.
+
+**Rejected.**
+- Replacing F1. It is a primary metric of the plan, and changing it after seeing
+  this data breaks rule 4 of the entry before.
+- A threshold per Way, pooled over that Way's runs. A Way with a slower baseline
+  would get a more lenient bar.
+- A fixed number such as 100 ms, closer to a real latency target, but the value
+  would need a justification the data does not give.
+- Pooling the baselines of the S1 campaign and the S1 hardened control. That
+  needs an evaluation across folders, which the runner does not have.
+
+**Chosen.** A secondary metric F4, excess slow requests at a shared threshold.
+The threshold is the median `F2_p99_B` of the valid runs of the campaign, one
+number for every Way, as a service has one latency target. F4 is the number of
+successful requests in `H` slower than it, minus 1 % of the successful requests
+in `H`, the rule of F1. Invalid runs get a value but do not shape the threshold.
+F4 is computed when a campaign folder is evaluated, because one run cannot know
+the threshold; in the line printed after each run it is empty. It compares Ways
+inside one campaign only. A comparison across campaigns, such as hardened
+against default, uses F1, whose threshold comes from the run itself. F1 stays
+primary and unchanged. S1 reports F4; no other scenario reports F1.
+
+**Cost.** `runs.csv` of an S1 campaign has one more column, between `F3` and `O1`,
+and `summary.csv` one more `metric` row per approach. Re-evaluating the smoke
+campaigns of 5 December changed no existing cell; the first Way D run has F4 73.
+The value of a run depends on the other runs of its folder, so it changes if a
+run is added. Built test first, 631 tests pass.
+
+---
+
+## 2026-12-06: One script runs all campaigns, retries a stopped campaign once and never adds blocks
+
+**Problem.** The full campaigns take about two days. The six smoke campaigns of
+5 December ran overnight from a loop written for that night, outside the
+repository. The rules it followed, what it retried and what it copied, were
+nowhere in Git.
+
+**Rejected.**
+- Starting each campaign by hand. A campaign that ends at night would leave the
+  machine idle until morning.
+- Retrying a campaign that ends with exit code 2. It means the blocks are used up
+  with too few valid runs; running it again would add blocks after seeing the
+  result.
+- A push message to a phone. It needs an outside service that would receive the
+  run status.
+
+**Chosen.** `tools/run-campaigns.sh` runs the six full campaigns in the order S1,
+S2, S3, S4, S5, S1 hardened control, or the six smoke campaigns with `--smoke`, or
+the campaigns named on the command line. Exit code 0, 2 or any other: log, macOS
+notification, next campaign. Exit code 1, the campaign stopped early: one more
+attempt, then the next campaign. The folder of every attempt is kept, as the
+results rules ask. After each attempt the small files go to
+`results/aggregated/`. The log is `results/raw/run-campaigns-<time>.log`.
+
+**Cost.** A stopped campaign that is retried leaves two folders, and the thesis
+reports both. A runner failure on the first campaign is not retried and the
+script goes on, so a wrong jar fails every campaign quickly; the start of the log
+shows it. Tested with a stand-in for `java` on all four exit code paths.
 
 ---
 

@@ -30,7 +30,7 @@ by its intended send time.
 | Name in the code | Interval | Length in S1 | Used for |
 |---|---|---|---|
 | `baseline`, `B` | 60 s before the start of the first step | 60 s | Instrument checks, the threshold of F1, the baseline columns of F2, "before" in O4 |
-| `observation`, `H` | 150 s from the start of the first step | 150 s | P1, A1 to A3, F1 to F3, O4 |
+| `observation`, `H` | 150 s from the start of the first step | 150 s | P1, A1 to A3, F1 to F4, O4 |
 | `afterBaseline` | From the start of the first step to the end of the run | 150 s | C2, C3, E1, E2, R1, U3, U4, U5, most flags |
 | `measured`, `M` | From the start of `B` to the end of the run | 210 s | Instrument checks 4 to 7, E4 |
 
@@ -275,7 +275,7 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 #### `StepExecutor`
 
 - Does: executes the steps of a scenario at their offsets, keeps the load running
-  for 150 s after the last step (under protocol version 4: 420 s after `infraUp`
+  for 150 s after the last step (under protocol version 4: 600 s after `infraUp`
   when there is one), then stops the measurement and restores the
   infrastructure. Under version 4 it also repeats a failed trigger after
   `infraUp`, see `repeatFailedTriggers`.
@@ -285,7 +285,7 @@ really started, for example 90 003.9 ms, and not the planned 90 000 ms.
 - Easy to get wrong: steps run one after the other. A step that is late because
   the one before it took long is not skipped, it starts as soon as the earlier
   one returns. `runEndAt` is the start of the last step plus 150 s, or under
-  version 4 the start of `infraUp` plus 420 s. A failed `commit` is recorded and
+  version 4 the start of `infraUp` plus 600 s. A failed `commit` is recorded and
   the run goes on. A failed core step throws `CampaignStopped`. The `trigger`
   runs only after a commit with exit code 0. A repeat replaces the commit's
   `StepRecord` with a copy that holds the attempts in `repeats` and the outcome
@@ -752,6 +752,20 @@ Example, `PerformanceTest.f3_is_the_highest_p95_of_any_1_s_bucket_of_H`: bucket 
 has latencies 1 to 20 ms, p95 = 19. Bucket 2 has ten requests of 5 ms and one of
 80 ms, 11 values, so the p95 is the 11th value, 80. Bucket 3 has only 3 ms. F3 =
 80 ms.
+
+#### F4 excess slow requests at a shared threshold
+
+The rule of F1 with one θ for the whole campaign: the median `F2_p99_B` of the
+valid runs. `Evaluator.evaluate` leaves F4 empty, because one run cannot know
+the other runs; `Evaluator.evaluateCampaign` computes θ with `sharedThreshold`
+after all runs are read and fills F4 for every run, valid or not.
+
+Example,
+`EvaluateCampaignTest.f4_counts_slow_requests_against_one_threshold_…`: Way A
+has 2 ms in `B` and in `H`, Way B 4 ms in `B` and 3.5 ms in `H`, and Way C is
+invalid with 10 ms in `B`. θ is the median of 2 and 4, 3 ms; Way C does not
+count. Way B's 7500 requests in `H` are all slower than 3 ms, so F4 = 7500 − 75 =
+7425, while its F1, against its own 4 ms, is −75. Way C also gets 7425.
 
 ### Criterion 5: operational overhead
 

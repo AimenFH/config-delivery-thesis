@@ -50,6 +50,18 @@ class PerformanceTest {
     }
 
     @Test
+    void f4_counts_the_latencies_above_a_given_threshold_minus_one_percent_of_all() {
+        double[] latencies = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+
+        assertEquals(3 - 0.01 * 10, Performance.excessSlowRequests(latencies, 7.0));
+    }
+
+    @Test
+    void f4_is_empty_without_a_threshold() {
+        assertNull(Performance.excessSlowRequests(new double[] {1, 2}, null));
+    }
+
+    @Test
     void f1_is_empty_without_an_ok_request_in_B() {
         assertNull(Performance.excessSlowRequests(List.of(request(10_000, 5)), B, H));
     }

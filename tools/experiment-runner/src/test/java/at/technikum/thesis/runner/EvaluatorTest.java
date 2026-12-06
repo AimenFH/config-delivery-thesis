@@ -77,7 +77,7 @@ class EvaluatorTest {
 
         assertEquals(List.of("P1", "P2", "P3", "C1", "C1_max", "C2", "C3", "A1", "A2", "A3", "F1",
                         "F2_p50_B", "F2_p95_B", "F2_p99_B", "F2_max_B", "F2_p50_H", "F2_p95_H", "F2_p99_H", "F2_max_H",
-                        "F2_p99_ratio", "F3", "O1", "O2", "O3_cpu", "O3_memory", "O4",
+                        "F2_p99_ratio", "F3", "F4", "O1", "O2", "O3_cpu", "O3_memory", "O4",
                         "O5_extraComponents", "O5_operatorActions", "O5_clusterWideRbac", "O5_serviceCoupling",
                         "O5_requestedCpu", "O5_requestedMemory"),
                 metrics.metrics().stream().map(Metric::column).toList());
@@ -85,6 +85,32 @@ class EvaluatorTest {
         for (Metric metric : metrics.metrics()) {
             assertTrue(metric.column().startsWith(metric.id().name()), metric.column());
         }
+    }
+
+    @Test
+    void f4_stays_empty_in_the_evaluation_of_one_run_because_its_threshold_comes_from_the_whole_campaign() {
+        RunMetrics metrics = s1.evaluate(TestRuns.s1(cleanS1()));
+
+        assertNull(value(metrics, "F4"));
+    }
+
+    @Test
+    void the_shared_threshold_is_the_median_baseline_p99_of_the_valid_runs_only() {
+        List<RunMetrics> runs = List.of(withP99B("a", VALID, 2), withP99B("b", VALID, 4), withP99B("c", VALID, 9),
+                withP99B("d", RunMetrics.Verdict.INVALID, 100));
+
+        assertEquals(4, Evaluator.sharedThreshold(runs));
+    }
+
+    @Test
+    void without_a_valid_run_there_is_no_shared_threshold() {
+        assertNull(Evaluator.sharedThreshold(List.of(withP99B("d", RunMetrics.Verdict.INVALID, 100))));
+    }
+
+    private static RunMetrics withP99B(String runId, RunMetrics.Verdict verdict, double p99) {
+        return new RunMetrics(runId, "way-a", "s1-valid-change", 1, verdict, List.of(), Set.of(), true,
+                List.of(new Metric(MetricId.F2, "F2_p99_B", p99, false, null),
+                        new Metric(MetricId.F4, "F4", null, false, null)));
     }
 
     @Test
@@ -810,7 +836,7 @@ class EvaluatorTest {
         assertEquals(List.of("no step was started, so the baseline is undefined: 0 of 3 replicas were observed in it",
                 "commit 1 of the scenario did not run"), metrics.invalidReasons());
         assertFalse(metrics.commitSucceeded());
-        assertEquals(32, metrics.metrics().size());
+        assertEquals(33, metrics.metrics().size());
         assertTrue(metrics.metrics().stream().allMatch(m -> m.value() == null && m.text() == null));
     }
 

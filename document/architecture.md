@@ -436,17 +436,20 @@ variants of a Way are measured.
 ### S3 is observed until Argo CD can catch up
 
 Times count from the first step of S3. Version 3 stops watching 150 s after
-`infraUp`; version 4 stops 420 s after it.
+`infraUp`; version 4 stops 600 s after it.
 
 ```mermaid
 flowchart LR
     down["0 s<br/>infraDown"] --> commit["30 s<br/>commit v2"] --> del["60 s<br/>deletePod"] --> up["120 s<br/>infraUp"]
     up --> stop3["270 s<br/>end in version 3"]
-    up --> stop4["540 s<br/>end in version 4"]
+    up --> stop4["720 s<br/>end in version 4"]
 ```
 
-Why 420 s: after a full outage Argo CD skips its first chance to sync, so its
-catch-up needs one full resync period.
+Why 600 s: after a full outage Argo CD skips its first chance to sync, so its
+catch-up needs one full resync period. The design assumed a worst case of about
+300 s and chose 420 s; the smoke run of 2026-12-05 measured 400.5 s, so the
+window became 600 s for every Way
+([update of the decision](../docs/DECISIONS.md#2026-11-29-protocol-version-4-observes-s3-for-420-s-after-infraup-and-repeats-a-trigger-that-failed-in-the-outage)).
 
 ```mermaid
 sequenceDiagram
@@ -463,7 +466,7 @@ sequenceDiagram
     C->>S: compare again
     S-->>C: v2 rendered
     C->>P: sync, rolling restart of 3 pods, about 75 to 90 s
-    Note over R,P: worst case about 300 s after infraUp, 420 s leaves margin
+    Note over R,P: 400.5 s measured on 2026-12-05, 600 s leaves margin
 ```
 
 ### A trigger that failed in the outage is repeated
@@ -573,7 +576,7 @@ Each decision is recorded in full, with rejected alternatives, in
 | Argo CD without self-heal, on its own branch | It must not undo the gate setting of the runner or the Deployment of another approach |
 | Way D's trigger is a refresh request | It stands for the webhook that GitHub cannot send to a local cluster |
 | probe-service writes one row to PostgreSQL per request | The service under test uses a database while it answers, as the professor asked, and `timeoutMs` gets a real effect |
-| S3 observed 420 s after `infraUp`, failed triggers repeated (protocol version 4, designed) | Argo CD needs one full resync after an outage, and a team reruns a failed pipeline step |
+| S3 observed 600 s after `infraUp`, failed triggers repeated (protocol version 4) | Argo CD needs one full resync after an outage, and a team reruns a failed pipeline step |
 | A hardened variant per Way where a documented setting fixes a smoke-run failure (designed) | The decision model needs what it costs to make a Way robust, not only its behaviour out of the box |
 | Database settings through one Secret, outside the four delivery paths | The database is not the configuration under test, so it must not differ between the Ways |
 

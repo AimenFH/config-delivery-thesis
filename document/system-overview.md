@@ -159,8 +159,8 @@ counts as delivery time: Reloader's reaction, the Watcher's 90 s, Way C's
 | S4 rapid changes | commit v2, commit v3 10 s later |
 | S5 invalid configuration and restart | S2 plus deleting a ready pod at 60 s |
 
-Protocol version 4 will observe S3 for 420 s after the tools come back and will
-repeat a trigger that failed during the outage. See
+Protocol version 4 observes S3 for 600 s after the tools come back and
+repeats a trigger that failed during the outage. See
 [Architecture](architecture.md#protocol-version-4-and-the-hardened-profile).
 
 ## What DevOps has to know

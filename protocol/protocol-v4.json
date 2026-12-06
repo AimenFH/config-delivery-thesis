@@ -30,7 +30,7 @@
   "bootstrapResamples": 10000,
   "bootstrapSeed": 20261115,
   "infrastructureScope": "run",
-  "observationSecondsAfterInfraUp": 420,
+  "observationSecondsAfterInfraUp": 600,
   "repeatFailedTriggers": {"intervalSeconds": 5, "deadlineSeconds": 60},
   "approaches": [
     "approaches/way-a/approach.json",

@@ -65,20 +65,58 @@ public final class Evaluator implements RunJudge {
         ResultWriter store = new ResultWriter(campaignDir);
 
         List<String> columns = columns(campaign.scenario());
+        boolean shared = campaign.scenario().reportedMetrics().contains(MetricId.F4);
         List<List<String>> rows = new ArrayList<>();
         rows.add(header(columns));
         List<RunMetrics> all = new ArrayList<>();
+        List<double[]> latencies = new ArrayList<>();
         for (String runId : store.runIds()) {
             RunRecord record = store.read(runId);
             RunMetrics metrics = evaluator.evaluate(record);
-            rows.add(row(record, metrics, columns));
+            rows.add(new ArrayList<>(row(record, metrics, columns)));
             all.add(metrics);
+            latencies.add(shared ? evaluator.observationLatencies(record) : null);
+        }
+        if (shared) {
+            Double threshold = sharedThreshold(all);
+            int cell = rows.get(0).indexOf("F4");
+            for (int i = 0; i < all.size(); i++) {
+                Metric f4 = metric(MetricId.F4, "F4", Performance.excessSlowRequests(latencies.get(i), threshold));
+                all.set(i, withMetric(all.get(i), f4));
+                rows.get(i + 1).set(cell, Csv.metric(f4));
+            }
         }
         Csv.write(campaignDir.resolve(RUNS_FILE), rows);
         Summary.of(all, campaign.approaches(), campaign.protocol().bootstrapResamples(),
                 campaign.protocol().bootstrapSeed())
                 .writeCsv(campaignDir.resolve(SUMMARY_FILE), campaign.protocol().protocolVersion());
         return all;
+    }
+
+    static Double sharedThreshold(List<RunMetrics> runs) {
+        double[] baselines = Statistics.sorted(runs.stream()
+                .filter(run -> run.verdict() == RunMetrics.Verdict.VALID)
+                .flatMap(run -> run.metrics().stream())
+                .filter(metric -> metric.column().equals("F2_p99_B") && metric.value() != null)
+                .mapToDouble(Metric::value)
+                .toArray());
+        return baselines.length == 0 ? null : Double.valueOf(Statistics.median(baselines));
+    }
+
+    double[] observationLatencies(RunRecord record) {
+        if (record.reference() == null) {
+            return null;
+        }
+        return Performance.latencies(orEmpty(record.observations()),
+                Phases.of(protocol, record.reference()).observation());
+    }
+
+    private static RunMetrics withMetric(RunMetrics run, Metric replacement) {
+        List<Metric> metrics = run.metrics().stream()
+                .map(metric -> metric.column().equals(replacement.column()) ? replacement : metric)
+                .toList();
+        return new RunMetrics(run.runId(), run.approach(), run.scenario(), run.block(), run.verdict(),
+                run.invalidReasons(), run.flags(), run.commitSucceeded(), metrics);
     }
 
     static List<String> header(List<String> columns) {
@@ -426,6 +464,7 @@ public final class Evaluator implements RunJudge {
                         Performance.excessSlowRequests(observations, baseline, observation)));
                 case F2 -> Performance.percentiles(observations, baseline, observation);
                 case F3 -> List.of(metric(id, "F3", Performance.worstSecond(observations, observation)));
+                case F4 -> List.of(metric(id, "F4", null));
                 case O1 -> List.of(metric(id, "O1", infrastructureUsage().cpuMillicores()));
                 case O2 -> List.of(metric(id, "O2", infrastructureUsage().memoryMiB()));
                 case O3 -> workloadCost();
