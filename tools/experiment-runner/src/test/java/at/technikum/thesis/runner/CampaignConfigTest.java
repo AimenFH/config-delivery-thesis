@@ -212,7 +212,8 @@ class CampaignConfigTest {
         expected.put("s3", List.of("way-a", "way-b", "way-c", "way-d", "way-a-hardened", "way-c-hardened"));
         expected.put("s4", defaults);
         expected.put("s5", List.of("way-a", "way-b", "way-c", "way-d", "way-b-hardened"));
-        expected.put("s1-hardened-control", List.of("way-a-hardened", "way-b-hardened", "way-c-hardened"));
+        expected.put("s1-hardened-control", List.of("way-a", "way-b", "way-c", "way-a-hardened", "way-b-hardened",
+                "way-c-hardened"));
         for (var entry : expected.entrySet()) {
             for (String file : List.of(entry.getKey() + ".json", entry.getKey() + "-smoke.json")) {
                 CampaignConfig.Loaded loaded = CampaignConfig.read(CAMPAIGNS.resolve(file)).load(Fixtures.ROOT);

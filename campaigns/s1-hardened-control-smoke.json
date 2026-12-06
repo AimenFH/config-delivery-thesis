@@ -5,5 +5,5 @@
   "validRuns": 1,
   "maxBlocks": 1,
   "seed": 20261115,
-  "approaches": ["way-a-hardened", "way-b-hardened", "way-c-hardened"]
+  "approaches": ["way-a", "way-b", "way-c", "way-a-hardened", "way-b-hardened", "way-c-hardened"]
 }
