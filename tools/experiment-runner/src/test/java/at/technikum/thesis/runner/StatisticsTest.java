@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StatisticsTest {
@@ -172,6 +173,40 @@ class StatisticsTest {
         assertNotEquals(seed, Statistics.seed(20261116, "way-a", "P1"));
         assertNotEquals(Statistics.seed(1, "ab", "c"), Statistics.seed(1, "a", "bc"));
         assertEquals(31 * (31 * 5L + 'x') + '/', Statistics.seed(5, "x"));
+    }
+
+    @Test
+    void the_exact_interval_of_the_median_of_10_values_is_the_2nd_to_the_9th_value_at_97_9_percent() {
+        double[] interval = Statistics.exactMedianInterval(new double[] {5, 1, 9, 3, 7, 2, 10, 4, 8, 6});
+
+        assertArrayEquals(new double[] {2, 9, 1 - 22.0 / 1024}, interval, 1e-12);
+    }
+
+    @Test
+    void the_exact_interval_of_the_median_of_20_values_is_the_6th_to_the_15th_value_at_95_9_percent() {
+        double[] values = new double[20];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = i + 1;
+        }
+
+        assertArrayEquals(new double[] {6, 15, 1 - 43_400.0 / 1_048_576}, Statistics.exactMedianInterval(values),
+                1e-12);
+    }
+
+    @Test
+    void the_exact_interval_needs_at_least_6_values_to_reach_95_percent() {
+        assertNull(Statistics.exactMedianInterval(new double[] {1, 2, 3, 4, 5}));
+        assertArrayEquals(new double[] {1, 6, 1 - 2.0 / 64}, Statistics.exactMedianInterval(new double[] {1, 2, 3, 4, 5, 6}),
+                1e-12);
+    }
+
+    @Test
+    void the_exact_interval_has_a_censored_upper_end_only_when_its_order_statistic_is_censored() {
+        double[] one = {1, 2, 3, 4, 5, 6, 7, 8, 9, CENSORED};
+        double[] two = {1, 2, 3, 4, 5, 6, 7, 8, CENSORED, CENSORED};
+
+        assertEquals(9, Statistics.exactMedianInterval(one)[1]);
+        assertFalseFinite(Statistics.exactMedianInterval(two)[1]);
     }
 
     private static void assertFalseFinite(double value) {

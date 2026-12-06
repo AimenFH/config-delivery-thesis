@@ -77,11 +77,11 @@ class RunnerTest {
                     + "the pod list and has no sample; resource sampling: node thesis-worker3 runs pods of the "
                     + "pod list and has no sample,,4882,4882,120,0,"), line);
         }
-        assertEquals(1 + 4 * 11 + 4 * 33 + 7 * 6 + 4 * 2, summaryLines.size());
+        assertEquals(1 + 4 * 11 + 4 * 34 + 7 * 6 + 4 * 2, summaryLines.size());
         for (String approach : List.of("way-a", "way-b", "way-c", "way-d")) {
-            assertTrue(summaryLines.contains("1,count," + approach + ",,runs,3,,,,,,,,,,"), summaryLines.toString());
-            assertTrue(summaryLines.contains("1,count," + approach + ",,valid,0,,,,,,,,,,"));
-            assertTrue(summaryLines.contains("1,count," + approach + ",,invalid,3,,,,,,,,,,"));
+            assertTrue(summaryLines.contains("1,count," + approach + ",,runs,3,,,,,,,,,,,,,"), summaryLines.toString());
+            assertTrue(summaryLines.contains("1,count," + approach + ",,valid,0,,,,,,,,,,,,,"));
+            assertTrue(summaryLines.contains("1,count," + approach + ",,invalid,3,,,,,,,,,,,,,"));
         }
 
         assertEquals(0, Runner.Wiring.evaluate(dir));

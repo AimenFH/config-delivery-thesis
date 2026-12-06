@@ -103,7 +103,7 @@ class ScenarioTest {
     @Test
     void theStructureOfAScenarioDecidesWhichMetricsAreReported() throws Exception {
         Set<MetricId> criteria = EnumSet.of(MetricId.P1, MetricId.P2, MetricId.P3, MetricId.C1, MetricId.C2,
-                MetricId.C3, MetricId.A1, MetricId.A2, MetricId.A3, MetricId.F1, MetricId.F2, MetricId.F3, MetricId.F4,
+                MetricId.C3, MetricId.A1, MetricId.A2, MetricId.A3, MetricId.F1, MetricId.F2, MetricId.F3, MetricId.F4, MetricId.F5,
                 MetricId.O1, MetricId.O2, MetricId.O3, MetricId.O4, MetricId.O5);
 
         assertEquals(criteria, Scenario.read(SCENARIOS.resolve("s1-valid-change.json")).reportedMetrics());

@@ -70,7 +70,7 @@ class EvaluateCampaignTest {
         List<String> lines = Files.readAllLines(dir.resolve("runs.csv"));
         assertEquals("protocolVersion,run_id,approach,block,position,attempt,verdict,reasons,flags,"
                 + "P1,P2,P3,C1,C1_max,C2,C3,A1,A2,A3,F1,"
-                + "F2_p50_B,F2_p95_B,F2_p99_B,F2_max_B,F2_p50_H,F2_p95_H,F2_p99_H,F2_max_H,F2_p99_ratio,F3,F4,"
+                + "F2_p50_B,F2_p95_B,F2_p99_B,F2_max_B,F2_p50_H,F2_p95_H,F2_p99_H,F2_max_H,F2_p99_ratio,F3,F4,F5,"
                 + "O1,O2,O3_cpu,O3_memory,O4,O5_extraComponents,O5_extraComponents_text,O5_operatorActions,"
                 + "O5_clusterWideRbac,O5_serviceCoupling,O5_requestedCpu,O5_requestedMemory", lines.get(0));
         assertEquals(List.of("20261115-200100_b01_way-a", "20261115-200800_b01_way-b", "20261115-201500_b01_way-c",
@@ -134,12 +134,12 @@ class EvaluateCampaignTest {
 
         List<String> lines = Files.readAllLines(dir.resolve("summary.csv"));
         assertEquals("protocolVersion,kind,approach,other,metric,n,n_other,censored,min,q1,median,q3,max,"
-                + "ci_low,ci_high,cliffs_delta", lines.get(0));
+                + "ci_low,ci_high,cliffs_delta,exact_low,exact_high,exact_level", lines.get(0));
         assertTrue(lines.subList(1, lines.size()).stream().allMatch(line -> line.startsWith("1,")));
-        assertTrue(lines.contains("1,count,way-b,,runs,3,,,,,,,,,,"), lines.toString());
-        assertTrue(lines.contains("1,count,way-b,,valid,2,,,,,,,,,,"));
-        assertTrue(lines.contains("1,count,way-b,,invalid,1,,,,,,,,,,"));
-        assertTrue(lines.contains("1,count,way-b,,NOT_CONVERGED,1,,,,,,,,,,"));
+        assertTrue(lines.contains("1,count,way-b,,runs,3,,,,,,,,,,,,,"), lines.toString());
+        assertTrue(lines.contains("1,count,way-b,,valid,2,,,,,,,,,,,,,"));
+        assertTrue(lines.contains("1,count,way-b,,invalid,1,,,,,,,,,,,,,"));
+        assertTrue(lines.contains("1,count,way-b,,NOT_CONVERGED,1,,,,,,,,,,,,,"));
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("1,metric,way-a,,P1,2,,0,4902,5012,5122,5232,5342,")),
                 lines.toString());
         assertTrue(lines.stream().anyMatch(line ->
@@ -147,7 +147,7 @@ class EvaluateCampaignTest {
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("1,difference,way-a,way-c,P1,2,2,0,,,110,,,")),
                 lines.toString());
         assertTrue(lines.stream().anyMatch(line -> line.startsWith("1,sensitivity,way-b,,A1,3,,0,0,0,0,0,0,0,0,")));
-        assertEquals(1 + 3 * 11 + 3 * 33 + 7 * 3 + 3 * 2, lines.size());
+        assertEquals(1 + 3 * 11 + 3 * 34 + 7 * 3 + 3 * 2, lines.size());
     }
 
     @Test
@@ -218,8 +218,9 @@ class EvaluateCampaignTest {
         double[] with7 = Statistics.medianInterval(p1, 20, Statistics.seed(7, "way-a", "P1"));
         double[] with8 = Statistics.medianInterval(p1, 20, Statistics.seed(8, "way-a", "P1"));
         String start = "1,metric,way-a,,P1,10,,0,1902,5152,11902,18652,39902,";
-        assertEquals(start + Csv.number(with7[0]) + "," + Csv.number(with7[1]) + ",", p1Row(seed7));
-        assertEquals(start + Csv.number(with8[0]) + "," + Csv.number(with8[1]) + ",", p1Row(seed8));
+        String exact = ",2902,29902,0.978515625";
+        assertEquals(start + Csv.number(with7[0]) + "," + Csv.number(with7[1]) + "," + exact, p1Row(seed7));
+        assertEquals(start + Csv.number(with8[0]) + "," + Csv.number(with8[1]) + "," + exact, p1Row(seed8));
         assertFalse(p1Row(seed7).equals(p1Row(seed8)), p1Row(seed7));
         assertArrayEquals(Files.readAllBytes(seed7.resolve("summary.csv")),
                 Files.readAllBytes(seed7Again.resolve("summary.csv")));

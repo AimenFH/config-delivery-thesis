@@ -7,6 +7,7 @@ final class Statistics {
 
     static final double INTERVAL_LOW = 0.025;
     static final double INTERVAL_HIGH = 0.975;
+    static final double EXACT_LEVEL = 0.95;
 
     private Statistics() {
     }
@@ -56,6 +57,29 @@ final class Statistics {
         }
         Arrays.sort(medians);
         return new double[]{quantile(medians, INTERVAL_LOW), quantile(medians, INTERVAL_HIGH)};
+    }
+
+    static double[] exactMedianInterval(double[] values) {
+        double[] source = sorted(values);
+        int n = source.length;
+        int rank = 0;
+        while (rank < n / 2 && 2 * cumulative(n, rank) <= 1 - EXACT_LEVEL) {
+            rank++;
+        }
+        if (rank == 0) {
+            return null;
+        }
+        return new double[]{source[rank - 1], source[n - rank], 1 - 2 * cumulative(n, rank - 1)};
+    }
+
+    private static double cumulative(int n, int k) {
+        double probability = Math.pow(0.5, n);
+        double sum = 0;
+        for (int i = 0; i <= k; i++) {
+            sum += probability;
+            probability = probability * (n - i) / (i + 1);
+        }
+        return sum;
     }
 
     static double[] medianDifferenceInterval(double[] first, double[] second, int resamples, long seed) {

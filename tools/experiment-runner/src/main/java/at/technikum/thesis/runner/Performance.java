@@ -44,6 +44,12 @@ final class Performance {
         return slow - ALLOWED_SHARE * latencies.length;
     }
 
+    static Double baselineNoise(List<Observation> observations, Interval baseline) {
+        double middle = baseline.from() + baseline.lengthMillis() / 2;
+        return excessSlowRequests(observations, new Interval(baseline.from(), middle),
+                new Interval(middle, baseline.to()));
+    }
+
     static List<Metric> percentiles(List<Observation> observations, Interval baseline, Interval interval) {
         double[] b = latencies(observations, baseline);
         double[] h = latencies(observations, interval);

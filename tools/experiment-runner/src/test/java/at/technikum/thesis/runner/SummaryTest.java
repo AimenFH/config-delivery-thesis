@@ -50,6 +50,29 @@ class SummaryTest {
     }
 
     @Test
+    void metric_rows_carry_the_exact_order_statistic_interval_of_the_median_and_its_level() {
+        List<RunMetrics> runs = new ArrayList<>();
+        for (int i = 1; i <= 10; i++) {
+            runs.add(run("r" + i, "way-a", true, true, Set.of(), p1(i * 1_000)));
+        }
+
+        Summary.Row row = row(Summary.of(runs, APPROACHES, RESAMPLES, SEED), Summary.METRIC, "way-a", "P1");
+
+        assertEquals(2_000, row.exactLow());
+        assertEquals(9_000, row.exactHigh());
+        assertEquals(1 - 22.0 / 1024, row.exactLevel(), 1e-12);
+    }
+
+    @Test
+    void below_6_runs_a_metric_row_has_no_exact_interval() {
+        Summary.Row row = row(Summary.of(List.of(run("r1", "way-a", true, true, Set.of(), p1(1_000))), APPROACHES,
+                RESAMPLES, SEED), Summary.METRIC, "way-a", "P1");
+
+        assertNull(row.exactLow());
+        assertNull(row.exactLevel());
+    }
+
+    @Test
     void the_number_of_runs_valid_runs_invalid_runs_and_of_each_flag_is_reported_per_approach() {
         Summary summary = Summary.of(List.of(
                 run("r1", "way-a", true, true, Set.of(NOT_CONVERGED), p1(1_000)),
@@ -248,13 +271,13 @@ class SummaryTest {
         assertFalse(text.contains("\r"));
         assertTrue(text.endsWith("\n"));
         assertEquals("protocolVersion,kind,approach,other,metric,n,n_other,censored,min,q1,median,q3,max,"
-                + "ci_low,ci_high,cliffs_delta", lines.get(0));
+                + "ci_low,ci_high,cliffs_delta,exact_low,exact_high,exact_level", lines.get(0));
         assertTrue(lines.subList(1, lines.size()).stream().allMatch(line -> line.startsWith("1,")));
         assertEquals(1 + 2 * 11 + 2 * 2 + 1, lines.size());
-        assertEquals("1,count,way-a,,runs,3,,,,,,,,,,", lines.get(1));
+        assertEquals("1,count,way-a,,runs,3,,,,,,,,,,,,,", lines.get(1));
         assertTrue(lines.get(23).startsWith("1,metric,way-a,,P1,3,,0,1000,1500,2000,2500,3000,"), lines.get(23));
         assertTrue(lines.get(27).startsWith("1,difference,way-a,way-b,P1,3,3,0,,,-3000,,,"), lines.get(27));
-        assertTrue(lines.get(27).endsWith(",-1"), lines.get(27));
+        assertTrue(lines.get(27).endsWith(",-1,,,"), lines.get(27));
     }
 
     private static List<RunMetrics> twoApproaches() {

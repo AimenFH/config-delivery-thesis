@@ -465,6 +465,7 @@ public final class Evaluator implements RunJudge {
                 case F2 -> Performance.percentiles(observations, baseline, observation);
                 case F3 -> List.of(metric(id, "F3", Performance.worstSecond(observations, observation)));
                 case F4 -> List.of(metric(id, "F4", null));
+                case F5 -> List.of(metric(id, "F5", Performance.baselineNoise(observations, baseline)));
                 case O1 -> List.of(metric(id, "O1", infrastructureUsage().cpuMillicores()));
                 case O2 -> List.of(metric(id, "O2", infrastructureUsage().memoryMiB()));
                 case O3 -> workloadCost();

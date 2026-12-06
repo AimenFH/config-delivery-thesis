@@ -124,6 +124,25 @@ class PerformanceTest {
         assertEquals(4, Performance.worstSecond(observations, new Interval(11_000, 12_000)));
     }
 
+    @Test
+    void f5_counts_the_second_half_of_B_against_the_p99_of_its_first_half_minus_one_percent() {
+        List<Observation> observations = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            observations.add(request(i * 100, i + 1));
+        }
+        for (int i = 0; i < 100; i++) {
+            observations.add(request(5_000 + i * 50, i < 4 ? 60 : 5));
+        }
+        observations.add(request(10_000, 500));
+
+        assertEquals(4 - 1.0, Performance.baselineNoise(observations, B));
+    }
+
+    @Test
+    void f5_is_empty_without_an_ok_request_in_the_first_half_of_B() {
+        assertNull(Performance.baselineNoise(List.of(request(6_000, 5)), B));
+    }
+
     private static List<Observation> baselineOneToHundred() {
         List<Observation> observations = new ArrayList<>();
         for (int i = 1; i <= 100; i++) {

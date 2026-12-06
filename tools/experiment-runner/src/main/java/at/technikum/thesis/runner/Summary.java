@@ -18,7 +18,7 @@ public final class Summary {
     public static final String SENSITIVITY = "sensitivity";
 
     public static final List<String> HEADER = List.of("protocolVersion", "kind", "approach", "other", "metric", "n", "n_other",
-            "censored", "min", "q1", "median", "q3", "max", "ci_low", "ci_high", "cliffs_delta");
+            "censored", "min", "q1", "median", "q3", "max", "ci_low", "ci_high", "cliffs_delta", "exact_low", "exact_high", "exact_level");
 
     private static final Set<MetricId> SENSITIVITY_METRICS = Set.of(MetricId.A1, MetricId.F1);
 
@@ -37,7 +37,10 @@ public final class Summary {
             Double max,
             Double ciLow,
             Double ciHigh,
-            Double cliffsDelta
+            Double cliffsDelta,
+            Double exactLow,
+            Double exactHigh,
+            Double exactLevel
     ) {
     }
 
@@ -122,7 +125,8 @@ public final class Summary {
                     Csv.number(row.n()), Csv.number(row.nOther()), Csv.number(row.censored()),
                     Csv.number(row.min()), Csv.number(row.q1()), Csv.number(row.median()), Csv.number(row.q3()),
                     Csv.number(row.max()), Csv.number(row.ciLow()), Csv.number(row.ciHigh()),
-                    Csv.number(row.cliffsDelta())));
+                    Csv.number(row.cliffsDelta()), Csv.number(row.exactLow()), Csv.number(row.exactHigh()),
+                    Csv.number(row.exactLevel())));
         }
         Csv.write(file, lines);
     }
@@ -139,18 +143,21 @@ public final class Summary {
 
     private static Row count(String approach, String name, int count) {
         return new Row(COUNT, approach, null, name, count, null, null, null, null, null, null, null,
-                null, null, null);
+                null, null, null, null, null, null);
     }
 
     private static Row statistics(String kind, String approach, String column, double[] sorted,
                                   int resamples, long seed) {
         if (sorted.length == 0) {
-            return new Row(kind, approach, null, column, 0, null, 0, null, null, null, null, null, null, null, null);
+            return new Row(kind, approach, null, column, 0, null, 0, null, null, null, null, null, null, null, null,
+                    null, null, null);
         }
         double[] interval = Statistics.medianInterval(sorted, resamples, Statistics.seed(seed, approach, column));
+        double[] exact = Statistics.exactMedianInterval(sorted);
         return new Row(kind, approach, null, column, sorted.length, null, censored(sorted),
                 sorted[0], Statistics.quantile(sorted, 0.25), Statistics.median(sorted),
-                Statistics.quantile(sorted, 0.75), sorted[sorted.length - 1], interval[0], interval[1], null);
+                Statistics.quantile(sorted, 0.75), sorted[sorted.length - 1], interval[0], interval[1], null,
+                exact == null ? null : exact[0], exact == null ? null : exact[1], exact == null ? null : exact[2]);
     }
 
     private static Row difference(String approach, String other, String column, double[] first, double[] second,
@@ -158,13 +165,13 @@ public final class Summary {
         int censored = censored(first) + censored(second);
         if (first.length == 0 || second.length == 0) {
             return new Row(DIFFERENCE, approach, other, column, first.length, second.length, censored,
-                    null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null);
         }
         double[] interval = Statistics.medianDifferenceInterval(first, second, resamples,
                 Statistics.seed(seed, approach, other, column));
         return new Row(DIFFERENCE, approach, other, column, first.length, second.length, censored,
                 null, null, Statistics.median(first) - Statistics.median(second), null, null,
-                interval[0], interval[1], Statistics.cliffsDelta(first, second));
+                interval[0], interval[1], Statistics.cliffsDelta(first, second), null, null, null);
     }
 
     private static int censored(double[] values) {

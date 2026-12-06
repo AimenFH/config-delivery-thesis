@@ -15,6 +15,7 @@ public enum MetricId {
     F2("Performance impact", "Latency percentiles", "ms", false),
     F3("Performance impact", "Worst second", "ms", false),
     F4("Performance impact", "Excess slow requests at a shared threshold", "count", false),
+    F5("Performance impact", "Baseline noise", "count", false),
     O1("Operational overhead", "Infrastructure CPU", "mCPU", true),
     O2("Operational overhead", "Infrastructure memory", "MiB", true),
     O3("Operational overhead", "Workload cost", "mCPU, MiB", false),

@@ -77,7 +77,7 @@ class EvaluatorTest {
 
         assertEquals(List.of("P1", "P2", "P3", "C1", "C1_max", "C2", "C3", "A1", "A2", "A3", "F1",
                         "F2_p50_B", "F2_p95_B", "F2_p99_B", "F2_max_B", "F2_p50_H", "F2_p95_H", "F2_p99_H", "F2_max_H",
-                        "F2_p99_ratio", "F3", "F4", "O1", "O2", "O3_cpu", "O3_memory", "O4",
+                        "F2_p99_ratio", "F3", "F4", "F5", "O1", "O2", "O3_cpu", "O3_memory", "O4",
                         "O5_extraComponents", "O5_operatorActions", "O5_clusterWideRbac", "O5_serviceCoupling",
                         "O5_requestedCpu", "O5_requestedMemory"),
                 metrics.metrics().stream().map(Metric::column).toList());
@@ -92,6 +92,13 @@ class EvaluatorTest {
         RunMetrics metrics = s1.evaluate(TestRuns.s1(cleanS1()));
 
         assertNull(value(metrics, "F4"));
+    }
+
+    @Test
+    void f5_is_computed_from_the_baseline_of_the_run_alone() {
+        RunMetrics metrics = s1.evaluate(TestRuns.s1(cleanS1()));
+
+        assertTrue(value(metrics, "F5") != null);
     }
 
     @Test
@@ -836,7 +843,7 @@ class EvaluatorTest {
         assertEquals(List.of("no step was started, so the baseline is undefined: 0 of 3 replicas were observed in it",
                 "commit 1 of the scenario did not run"), metrics.invalidReasons());
         assertFalse(metrics.commitSucceeded());
-        assertEquals(33, metrics.metrics().size());
+        assertEquals(34, metrics.metrics().size());
         assertTrue(metrics.metrics().stream().allMatch(m -> m.value() == null && m.text() == null));
     }
 
