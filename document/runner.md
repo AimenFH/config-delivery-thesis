@@ -67,7 +67,7 @@ The runner has four modes. The first matching argument decides.
 |---|---|
 | `--campaign <file>` | Runs a campaign from a campaign file, then evaluates its folder. All other arguments are ignored |
 | `--evaluate <campaign dir>` | Rebuilds `runs.csv` and `summary.csv` of a campaign folder from its raw files. Touches nothing in the cluster |
-| `--loki <campaign dir>` | Sends the requests and steps of every run of a campaign folder to Loki. `--loki-url` names Loki, default `http://localhost:3100`. `--grafana-url` is used for the printed links, default `http://localhost:3000`. A run that is already in Loki is skipped. See the [monitoring runbook](runbook-monitoring.md#4-load-the-results-of-a-campaign) |
+| `--loki <campaign dir>` | Sends the requests, steps and metrics of every run of a campaign folder to Loki. The metrics come from `runs.csv` as it is, one line per run with the label `kind="metrics"`; a folder without `runs.csv` is sent without metrics. `--loki-url` names Loki, default `http://localhost:3100`. `--grafana-url` is used for the printed links, default `http://localhost:3000`. A run that is already in Loki is skipped, and so are metrics that are already there. See the [monitoring runbook](runbook-monitoring.md#4-load-the-results-of-a-campaign) |
 | none of the three | The old [single-run mode](#single-run-mode) |
 
 A campaign has no argument for rate, durations, replicas or repetitions. These

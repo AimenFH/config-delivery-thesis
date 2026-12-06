@@ -6,13 +6,17 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -163,6 +167,80 @@ class LokiExportTest {
         assertEquals("{\"runId\":\"run-1\",\"campaign\":\"20261115-200000_test\",\"scenario\":\"s1-valid-change\","
                 + "\"approach\":\"way-a\",\"block\":1,\"attempt\":1,\"requests\":12000,"
                 + "\"fromEpochMillis\":1794769200000,\"toEpochMillis\":1794769440000}", run.line());
+    }
+
+    @Test
+    void the_metrics_entry_carries_the_row_of_the_run_from_runs_csv_at_the_time_of_the_run_entry() {
+        Map<String, String> row = new LinkedHashMap<>();
+        row.put("protocolVersion", "4");
+        row.put("run_id", "run-1");
+        row.put("verdict", "VALID");
+        row.put("reasons", "");
+        row.put("flags", "FAILED_REQUESTS NOT_RECOVERED");
+        row.put("P1", "38249.79");
+        row.put("O5_serviceCoupling", "none, values read at process start");
+
+        LokiExport.Stream metrics = LokiExport.metricsStream(TestRuns.s1(cleanS1()), row);
+
+        assertEquals("metrics", metrics.labels().get("kind"));
+        assertEquals("run-1", metrics.labels().get("run_id"));
+        assertEquals(1, metrics.entries().size());
+        assertEquals(RUN_START * NANOS_PER_MILLI, metrics.entries().get(0).timestampNanos());
+        assertEquals("{\"protocolVersion\":4,\"run_id\":\"run-1\",\"verdict\":\"VALID\","
+                + "\"flags\":\"FAILED_REQUESTS NOT_RECOVERED\",\"P1\":38249.79,"
+                + "\"O5_serviceCoupling\":\"none, values read at process start\"}", metrics.entries().get(0).line());
+    }
+
+    @Test
+    void a_censored_metric_keeps_its_bound_as_the_value_and_is_marked_censored() {
+        Map<String, String> row = new LinkedHashMap<>();
+        row.put("R1", ">149945.307458");
+        row.put("F3", "censored");
+
+        String line = LokiExport.metricsStream(TestRuns.s1(cleanS1()), row).entries().get(0).line();
+
+        assertEquals("{\"R1\":149945.307458,\"R1_censored\":true,\"F3\":null,\"F3_censored\":true}", line);
+    }
+
+    @Test
+    void the_metrics_rows_of_a_campaign_are_read_from_runs_csv_by_run_id(@TempDir Path campaign) throws Exception {
+        Files.writeString(campaign.resolve(Evaluator.RUNS_FILE),
+                "run_id,approach,P1\nrun-1,way-a,5342\nrun-2,way-b,>150000\n", StandardCharsets.UTF_8);
+
+        Map<String, Map<String, String>> rows = LokiExport.metricsRows(campaign);
+
+        assertEquals(List.of("run-1", "run-2"), List.copyOf(rows.keySet()));
+        assertEquals(Map.of("run_id", "run-2", "approach", "way-b", "P1", ">150000"), rows.get("run-2"));
+    }
+
+    @Test
+    void a_campaign_without_runs_csv_has_no_metrics_rows(@TempDir Path campaign) throws Exception {
+        assertEquals(Map.of(), LokiExport.metricsRows(campaign));
+    }
+
+    @Test
+    void load_metrics_pushes_the_metrics_entry_when_loki_has_no_metrics_of_the_run() throws Exception {
+        boolean pushed = new LokiExport(loki, Duration.ZERO).loadMetrics(TestRuns.s1(cleanS1()), Map.of("P1", "5342"));
+
+        assertTrue(pushed);
+        assertEquals(1, queries.size());
+        assertTrue(queries.get(0).contains("query={job=\"runner\",kind=\"metrics\",run_id=\"run-1\"}"),
+                queries.get(0));
+        assertEquals(1, pushes.size());
+        JsonNode stream = json(pushes.get(0)).get("streams").get(0);
+        assertEquals("metrics", stream.get("stream").get("kind").asText());
+        assertEquals("{\"P1\":5342}", stream.get("values").get(0).get(1).asText());
+    }
+
+    @Test
+    void load_metrics_pushes_nothing_when_loki_already_has_the_metrics_of_the_run() throws Exception {
+        queryAnswer = "{\"status\":\"success\",\"data\":{\"resultType\":\"streams\",\"result\":["
+                + "{\"stream\":{\"kind\":\"metrics\"},\"values\":[[\"1794769200000000000\",\"{}\"]]}]}}";
+
+        boolean pushed = new LokiExport(loki, Duration.ZERO).loadMetrics(TestRuns.s1(cleanS1()), Map.of("P1", "5342"));
+
+        assertFalse(pushed);
+        assertEquals(List.of(), pushes);
     }
 
     @Test

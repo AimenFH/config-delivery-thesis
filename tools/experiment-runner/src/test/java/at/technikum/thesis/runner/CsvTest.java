@@ -14,6 +14,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CsvTest {
 
     @Test
+    void read_splits_a_file_into_rows_and_keeps_commas_and_doubled_quotes_inside_quoted_cells(@TempDir Path dir)
+            throws Exception {
+        Path file = dir.resolve("runs.csv");
+        Files.writeString(file, "run_id,P1,O5_serviceCoupling\nrun-1,>150000,\"none, \"\"read\"\" at start\"\nrun-2,,\n",
+                StandardCharsets.UTF_8);
+
+        assertEquals(List.of(List.of("run_id", "P1", "O5_serviceCoupling"),
+                List.of("run-1", ">150000", "none, \"read\" at start"),
+                List.of("run-2", "", "")), Csv.read(file));
+    }
+
+    @Test
     void a_censored_run_value_is_written_as_a_greater_than_sign_followed_by_the_number() {
         assertEquals(">150000", Csv.metric(new Metric(MetricId.P1, "P1", 150_000.0, true, null)));
         assertEquals(">149920.5", Csv.metric(new Metric(MetricId.R1, "R1", 149_920.5, true, null)));

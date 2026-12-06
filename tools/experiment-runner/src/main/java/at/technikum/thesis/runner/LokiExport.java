@@ -6,12 +6,14 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -63,10 +65,22 @@ public final class LokiExport {
             System.out.println("No runs in " + campaignDirectory.toAbsolutePath());
             return 1;
         }
+        Map<String, Map<String, String>> metrics = metricsRows(campaignDirectory);
+        if (metrics.isEmpty()) {
+            System.out.println("No " + Evaluator.RUNS_FILE + " in " + campaignDirectory.toAbsolutePath()
+                    + ", the metrics are not loaded");
+        }
         for (String runId : runIds) {
-            Loaded loaded = export.load(store.read(runId));
+            RunRecord record = store.read(runId);
+            Loaded loaded = export.load(record);
             System.out.printf("%s %s: %d requests, %d steps%n", loaded.skipped() ? "Already in Loki" : "Loaded",
                     loaded.runId(), loaded.requests(), loaded.steps());
+            Map<String, String> row = metrics.get(runId);
+            if (row != null) {
+                System.out.println("  metrics " + (export.loadMetrics(record, row) ? "loaded" : "already in Loki"));
+            } else if (!metrics.isEmpty()) {
+                System.out.println("  no row in " + Evaluator.RUNS_FILE + ", the metrics are not loaded");
+            }
             System.out.println("  " + dashboardUrl(grafana, loaded));
         }
         return 0;
@@ -167,6 +181,67 @@ public final class LokiExport {
                         List.of(new Entry(nanos(record, record.loadStartedAt()), run.toString()))));
     }
 
+    public static Stream metricsStream(RunRecord record, Map<String, String> row) {
+        ObjectNode line = JSON.createObjectNode();
+        row.forEach((column, cell) -> {
+            if (cell.isEmpty()) {
+                return;
+            }
+            if (cell.equals(Csv.CENSORED)) {
+                line.putNull(column);
+                line.put(column + "_censored", true);
+            } else if (cell.startsWith(">") && isNumber(cell.substring(1))) {
+                line.put(column, new BigDecimal(cell.substring(1)));
+                line.put(column + "_censored", true);
+            } else if (isNumber(cell)) {
+                line.put(column, new BigDecimal(cell));
+            } else {
+                line.put(column, cell);
+            }
+        });
+        return new Stream(labels(record, "metrics"),
+                List.of(new Entry(nanos(record, record.loadStartedAt()), line.toString())));
+    }
+
+    public static Map<String, Map<String, String>> metricsRows(Path campaignDirectory) throws IOException {
+        Path file = campaignDirectory.resolve(Evaluator.RUNS_FILE);
+        Map<String, Map<String, String>> rows = new LinkedHashMap<>();
+        if (!Files.exists(file)) {
+            return rows;
+        }
+        List<List<String>> table = Csv.read(file);
+        List<String> header = table.get(0);
+        for (List<String> cells : table.subList(1, table.size())) {
+            Map<String, String> row = new LinkedHashMap<>();
+            for (int i = 0; i < header.size(); i++) {
+                row.put(header.get(i), i < cells.size() ? cells.get(i) : "");
+            }
+            rows.put(row.get("run_id"), row);
+        }
+        return rows;
+    }
+
+    public boolean loadMetrics(RunRecord record, Map<String, String> row) throws IOException, InterruptedException {
+        long from = record.runStartedAtEpochMillis() + (long) Math.floor(record.loadStartedAt());
+        long to = record.runStartedAtEpochMillis() + (long) Math.ceil(record.runEndAt()) + 3_000;
+        String query = "{job=\"" + JOB + "\",kind=\"metrics\",run_id=\"" + record.runId() + "\"}";
+        if (anyLine(query, from, to)) {
+            return false;
+        }
+        Stream metrics = metricsStream(record, row);
+        push(pushBody(metrics.labels(), metrics.entries()));
+        return true;
+    }
+
+    private static boolean isNumber(String text) {
+        try {
+            new BigDecimal(text);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     public static String pushBody(Map<String, String> labels, List<Entry> entries) {
         ObjectNode body = JSON.createObjectNode();
         ObjectNode stream = body.putArray("streams").addObject();
@@ -210,7 +285,11 @@ public final class LokiExport {
 
     private boolean alreadyLoaded(String runId, long fromEpochMillis, long toEpochMillis)
             throws IOException, InterruptedException {
-        String query = "{job=\"" + JOB + "\",run_id=\"" + runId + "\"}";
+        return anyLine("{job=\"" + JOB + "\",run_id=\"" + runId + "\"}", fromEpochMillis, toEpochMillis);
+    }
+
+    private boolean anyLine(String query, long fromEpochMillis, long toEpochMillis)
+            throws IOException, InterruptedException {
         URI uri = URI.create(base() + "/loki/api/v1/query_range?limit=1"
                 + "&query=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
                 + "&start=" + (fromEpochMillis - 60_000) * 1_000_000L
