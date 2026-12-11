@@ -2511,11 +2511,17 @@ images, the Maven cache, and `mvn -B verify`. The token is read only
 (`permissions: contents: read`), each action is pinned to a commit SHA with the
 version as a trailing comment, and the job stops after 15 minutes. The version
 comments break the no-comments rule on purpose: without them a SHA cannot be
-read, and Dependabot uses them to propose updates. Probe-service with its
-Testcontainers tests comes in part 2 as a second job.
+read, and Dependabot uses them to propose updates. Part 2 adds a second job
+for `services/probe-service`. Its tests start `postgres:17.2` through
+Testcontainers, using the Docker that every `ubuntu-latest` runner already has,
+so CI needs no database service of its own. The two jobs are written out one
+after the other rather than as a matrix, because their steps differ (Docker,
+timeout) and two plain jobs are easier to read than a matrix with exceptions.
+`config-server` gets no job yet, because it has no tests.
 
 **Cost.** Each push uses runner minutes. The cache only helps after the first
-run on a given set of `pom.xml` files. Pinned SHAs do not update by themselves,
+run on a given set of `pom.xml` files. The probe-service job pulls the
+Postgres image on every run, which adds some seconds. Pinned SHAs do not update by themselves,
 so they go stale until Dependabot or I update them. CI proves the code builds
 and passes its tests, not that a Way behaves correctly in the cluster.
 
