@@ -1,0 +1,9 @@
+{
+  "name": "s3-smoke-3blocks",
+  "protocol": "protocol/protocol-v4.json",
+  "scenario": "scenarios/s3-infra-outage.json",
+  "validRuns": 3,
+  "maxBlocks": 3,
+  "seed": 20261115,
+  "approaches": ["way-a", "way-b", "way-c", "way-d", "way-a-hardened", "way-c-hardened"]
+}

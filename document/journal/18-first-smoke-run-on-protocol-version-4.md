@@ -141,7 +141,11 @@ quiet baseline is enough to make a single run stand out.
 ## Open points
 
 1. Finish step L1: run `s3-smoke` with 3 blocks, as the plan asks, and load the
-   campaigns into Loki with `--loki`.
+   campaigns into Loki with `--loki`. On 2026-12-11 this became its own campaign file,
+   `campaigns/s3-smoke-3blocks.json` (3 valid runs, at most 3 blocks, the same
+   six approaches and seed), so that `s3-smoke` stays the one of 5 December and
+   both results can be compared; a test pins the new file. The Loki load was
+   done on 2026-12-06 (journal 21).
 2. Watch Way D's S3 catch-up in the full campaign. 400.5 s of 420 s leaves
    little room.
 3. Watch F1 in the first run of each campaign. If quiet first baselines repeat,

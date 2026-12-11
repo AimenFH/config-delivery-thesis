@@ -35,6 +35,16 @@ class CampaignConfigTest {
     }
 
     @Test
+    void theOutageSmokeCampaignWithThreeBlocksNeedsThreeValidRunsOfTheSixApproaches() throws Exception {
+        CampaignConfig config = CampaignConfig.read(CAMPAIGNS.resolve("s3-smoke-3blocks.json"));
+
+        assertEquals(new CampaignConfig("s3-smoke-3blocks", "protocol/protocol-v4.json",
+                "scenarios/s3-infra-outage.json", 3, 3, 20261115L), withoutRunSet(config));
+        assertEquals(List.of("way-a", "way-b", "way-c", "way-d", "way-a-hardened", "way-c-hardened"),
+                config.approaches());
+    }
+
+    @Test
     void theRapidChangesCampaignNeedsTenValidRunsAndItsSmokeCampaignOneBlock() throws Exception {
         assertEquals(new CampaignConfig("s4", "protocol/protocol-v4.json", "scenarios/s4-rapid-changes.json",
                 10, 25, 20261115L), withoutRunSet(CampaignConfig.read(CAMPAIGNS.resolve("s4.json"))));
