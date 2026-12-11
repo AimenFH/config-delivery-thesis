@@ -2533,10 +2533,29 @@ cache: the Dockerfiles have two layers, the base image and the jar, and the jar
 changes on every commit, so a layer cache would only save the base image pull
 while adding two more third-party actions to pin and trust. Images are tagged
 with the commit SHA, which only exists on the runner and is thrown away with it.
+Part 5 adds `way-a-smoke`: it follows the quick start in `document/README.md`
+on the runner (kind cluster from `deploy/kind/kind-cluster.yaml`, PostgreSQL,
+Way A) and checks that `/probe` answers with `configVersion` v1. kind and
+kubectl come preinstalled on `ubuntu-latest`, so no setup action is needed. The
+image tag is read from `deploy/way-a-envvar/deployment.yaml` rather than
+written into the workflow, so a version change only has to be made in the
+manifest. Only Way A is deployed: it needs nothing beyond PostgreSQL, while B,
+C and D bring Reloader, RabbitMQ, the config server or Argo CD and would make
+the job slow and fragile. The smoke test proves that the manifests and the
+image start together; it measures nothing, and runner timings are not
+comparable with the campaigns. It runs only when I start the workflow by hand
+(`if: github.event_name == 'workflow_dispatch'`), once before a campaign,
+rather than on every push: a kind cluster on a shared runner can time out for
+reasons that have nothing to do with the code, and a red cross on a push should
+always mean the code or the image is broken.
 
 **Cost.** Each push uses runner minutes. The cache only helps after the first
 run on a given set of `pom.xml` files. The probe-service job pulls the
-Postgres image on every run, which adds some seconds. Pinned SHAs do not update by themselves,
+Postgres image on every run, which adds some seconds. Because the kind smoke
+test is manual, a push that breaks the manifests stays green until I press the
+button. When it runs, it adds about three minutes and builds the probe-service
+image a second time, because a job cannot hand a loaded image to another job without a large
+artifact. Pinned SHAs do not update by themselves,
 so they go stale until Dependabot or I update them. CI proves the code builds
 and passes its tests, not that a Way behaves correctly in the cluster.
 

@@ -118,3 +118,56 @@ jobs:
 
       - name: Show image
         run: docker image ls config-server
+
+  way-a-smoke:
+    needs: probe-service
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: probe-service-jar
+          path: services/probe-service/target
+
+      - name: Show tool versions
+        run: |
+          kind version
+          kubectl version --client
+
+      - name: Create kind cluster
+        run: kind create cluster --config deploy/kind/kind-cluster.yaml --wait 120s
+
+      - name: Build image and load it into kind
+        run: |
+          image=$(grep -m1 'image: probe-service' deploy/way-a-envvar/deployment.yaml | awk '{print $2}')
+          docker build -t "$image" services/probe-service
+          kind load docker-image "$image" --name thesis
+
+      - name: Start PostgreSQL
+        run: |
+          kubectl apply -f deploy/data/
+          kubectl -n data rollout status statefulset/postgres --timeout=180s
+
+      - name: Deploy Way A
+        run: |
+          kubectl apply -f deploy/namespace.yaml
+          kubectl apply -f deploy/probe-db-secret.yaml
+          kubectl apply -f deploy/way-a-envvar/
+          kubectl -n thesis rollout status deployment/probe-service --timeout=300s
+
+      - name: Check that the probe answers with v1
+        run: |
+          response=$(curl -sf --retry 10 --retry-delay 3 --retry-all-errors localhost:30080/probe)
+          echo "$response"
+          echo "$response" | grep -q '"configVersion":"v1"'
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide
+          kubectl -n thesis describe pods
+          kubectl -n thesis logs -l app=probe-service --tail=100
+          kubectl -n data logs statefulset/postgres --tail=50
