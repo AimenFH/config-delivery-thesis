@@ -2523,6 +2523,16 @@ when the tests fail (`if: !cancelled()`), because a failed run is exactly when
 I need them; and the jar, only when the build passed, so that part 4 can build
 the Docker image from the jar that was tested. Both are kept for 7 days
 instead of the default 90, since a newer run replaces them within days.
+Part 4 adds two jobs that build the Docker images without pushing them.
+`probe-service-image` waits for the probe-service job (`needs:`) and builds
+from the jar that job uploaded, so the image holds exactly the tested code.
+`config-server-image` builds its own jar, because config-server has no test job
+to take one from. Both use plain `docker build`, the same command as in
+`document/README.md`, instead of `docker/build-push-action` with a Buildx layer
+cache: the Dockerfiles have two layers, the base image and the jar, and the jar
+changes on every commit, so a layer cache would only save the base image pull
+while adding two more third-party actions to pin and trust. Images are tagged
+with the commit SHA, which only exists on the runner and is thrown away with it.
 
 **Cost.** Each push uses runner minutes. The cache only helps after the first
 run on a given set of `pom.xml` files. The probe-service job pulls the

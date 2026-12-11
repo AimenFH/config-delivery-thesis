@@ -78,3 +78,43 @@ jobs:
           path: services/probe-service/target/probe-service-*.jar
           retention-days: 7
           if-no-files-found: error
+
+  probe-service-image:
+    needs: probe-service
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: probe-service-jar
+          path: services/probe-service/target
+
+      - name: Build image
+        run: docker build -t probe-service:${{ github.sha }} services/probe-service
+
+      - name: Show image
+        run: docker image ls probe-service
+
+  config-server-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build jar
+        working-directory: services/config-server
+        run: mvn -B verify
+
+      - name: Build image
+        run: docker build -t config-server:${{ github.sha }} services/config-server
+
+      - name: Show image
+        run: docker image ls config-server
