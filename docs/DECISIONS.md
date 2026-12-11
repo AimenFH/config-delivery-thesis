@@ -2517,7 +2517,12 @@ Testcontainers, using the Docker that every `ubuntu-latest` runner already has,
 so CI needs no database service of its own. The two jobs are written out one
 after the other rather than as a matrix, because their steps differ (Docker,
 timeout) and two plain jobs are easier to read than a matrix with exceptions.
-`config-server` gets no job yet, because it has no tests.
+`config-server` gets no job yet, because it has no tests. Part 3 uploads two
+artifacts per job with `actions/upload-artifact`: the Surefire reports, also
+when the tests fail (`if: !cancelled()`), because a failed run is exactly when
+I need them; and the jar, only when the build passed, so that part 4 can build
+the Docker image from the jar that was tested. Both are kept for 7 days
+instead of the default 90, since a newer run replaces them within days.
 
 **Cost.** Each push uses runner minutes. The cache only helps after the first
 run on a given set of `pom.xml` files. The probe-service job pulls the

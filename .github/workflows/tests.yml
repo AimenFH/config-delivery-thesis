@@ -26,6 +26,23 @@ jobs:
         working-directory: tools/experiment-runner
         run: mvn -B verify
 
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: experiment-runner-test-reports
+          path: tools/experiment-runner/target/surefire-reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload jar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: experiment-runner-jar
+          path: tools/experiment-runner/target/experiment-runner.jar
+          retention-days: 7
+          if-no-files-found: error
+
   probe-service:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -44,3 +61,20 @@ jobs:
       - name: Build and test
         working-directory: services/probe-service
         run: mvn -B verify
+
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-service-test-reports
+          path: services/probe-service/target/surefire-reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload jar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-service-jar
+          path: services/probe-service/target/probe-service-*.jar
+          retention-days: 7
+          if-no-files-found: error
