@@ -152,4 +152,12 @@ quiet baseline is enough to make a single run stand out.
    decide whether the first run needs a longer warm-up.
 4. Journal entry 17, point 2: check the `cluster.json` of the two
    `way-a-hardened` runs for a rollout of probe-service inside the settle time.
-   Both runs are VALID, but that alone does not rule it out.
+   Both runs are VALID, but that alone does not rule it out. Checked on 2026-12-11 from the events
+   in `cluster.json`: yes, in both runs. 13 to 14 s after the runner created
+   the Deployment, a second ReplicaSet rolled out the three pods (S3 run: 02:19:31
+   deploy, 02:19:45 to 02:20:19 rollout; S1 control: 04:03:53 deploy, 04:04:06 to
+   04:04:46 rollout), the restart the hardened Reloader does once when it starts.
+   Both rollouts ended about two minutes before the load started (02:22:10 and
+   04:06:48), and `podsBefore` lists only the new pods, so the baseline and the
+   measurement are not affected. On a slower machine the rollout could reach
+   into the load; the L2 pilot on the work laptop should check the same events.

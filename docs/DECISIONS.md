@@ -2489,6 +2489,38 @@ while Prometheus is off.
 
 ---
 
+## 2026-12-11: GitHub Actions runs the tests on every push, one project per job
+
+**Problem.** The tests only run when I remember to run them on my laptop, which
+has Java 27 while the images run Java 21. A change can break a test or use a
+newer Java feature without anyone noticing until a campaign fails.
+
+**Rejected.**
+- A root `pom.xml` that builds all projects in one go. The three projects have
+  separate parents and versions, and changing that touches the build of every
+  image, which is part of the fingerprint of every run.
+- Building and pushing images to a registry. Images reach the cluster with
+  `kind load`, so a registry adds secrets and a token with write rights for
+  nothing the experiments use.
+- Action references by tag such as `@v7`. A tag can be moved to other code by
+  whoever controls the action's repository.
+
+**Chosen.** `.github/workflows/tests.yml`, built in parts. Part 1 is one job
+for `tools/experiment-runner`: Temurin 21 to match the `eclipse-temurin:21-jre`
+images, the Maven cache, and `mvn -B verify`. The token is read only
+(`permissions: contents: read`), each action is pinned to a commit SHA with the
+version as a trailing comment, and the job stops after 15 minutes. The version
+comments break the no-comments rule on purpose: without them a SHA cannot be
+read, and Dependabot uses them to propose updates. Probe-service with its
+Testcontainers tests comes in part 2 as a second job.
+
+**Cost.** Each push uses runner minutes. The cache only helps after the first
+run on a given set of `pom.xml` files. Pinned SHAs do not update by themselves,
+so they go stale until Dependabot or I update them. CI proves the code builds
+and passes its tests, not that a Way behaves correctly in the cluster.
+
+---
+
 <!-- Template for new entries:
 
 ## YYYY-MM-DD — <decision in one line>
